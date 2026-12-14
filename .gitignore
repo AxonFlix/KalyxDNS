@@ -4,6 +4,8 @@
 # Binaries for programs and plugins
 *.exe
 *.exe~
+# The published Windows installer is an intentional release artifact
+!web/downloads/KalyxDNS-Setup-*.exe
 *.dll
 *.so
 *.dylib
@@ -32,3 +34,23 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Local Go toolchain, caches and manual verification/UI-test artefacts
+.tools/
+
+# Vercel CLI metadata and local build output
+.vercel/
+dist/
+
+# Local KalyxDNS runtime files when the data directory is inside the repo
+kalyxdns.config.json
+kalyxdns.state.json
+kalyxdns.log
+kalyxdns.log.1
+ui-profile/
+.live-test/
+
+# Test/coverage and OS metadata
+*.tmp
+Thumbs.db
+.DS_Store

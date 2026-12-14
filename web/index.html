@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KalyxDNS — Windows için yerel DNS proxy</title>
+  <meta name="description" content="KalyxDNS, Windows 10/11 için yerel DNS proxy: DoH, DoT ve UDP upstream'ler, TTL önbelleği, kural motoru, canlı kayıtlar ve sistem DNS yönetimi.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0e13">
+  <meta name="robots" content="index,follow">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="KalyxDNS — Windows için yerel DNS proxy">
+  <meta property="og:description" content="DoH, DoT ve UDP upstream'ler, kural motoru, önbellek ve güvenli sistem DNS yönetimi.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">İçeriğe geç</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="KalyxDNS ana sayfa">
+        <img src="/assets/logo.png" width="32" height="32" alt="">
+        <span>KalyxDNS</span>
+      </a>
+      <nav class="site-nav" aria-label="Ana gezinme">
+        <a class="nav-optional" href="#ozellikler">Özellikler</a>
+        <a class="nav-optional" href="#indir">İndir</a>
+        <a class="nav-optional" href="#kurulum">Kurulum</a>
+        <a class="nav-optional" href="https://github.com/AxonFlix/KalyxDNS" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="nav-download" href="/downloads/KalyxDNS-Setup-1.0.0.exe" download>Setup'ı indir</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <img class="hero-logo" src="/assets/logo.png" width="58" height="58" alt="KalyxDNS logosu">
+          <p class="eyebrow">Windows 10/11 · Yerel DNS proxy</p>
+          <h1 id="hero-title"><span class="h1-lead">Windows için</span> <span class="h1-main">yerel DNS proxy.</span></h1>
+          <p class="lede">KalyxDNS, sorgularınızı <code>127.0.0.1:53</code> üzerinde karşılar; DoH, DoT ve UDP sunucularını tek havuzda toplar, ölçer, önbelleğe alır ve kurallarınıza göre yönlendirir.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="/downloads/KalyxDNS-Setup-1.0.0.exe" download="KalyxDNS-Setup-1.0.0.exe">Setup'ı indir <span aria-hidden="true">↓</span></a>
+            <a class="btn btn-ghost" href="https://github.com/AxonFlix/KalyxDNS" target="_blank" rel="noopener noreferrer">Kaynak kodu</a>
+          </div>
+          <p class="hero-meta">Sürüm 1.0.0 <span aria-hidden="true">·</span> Windows 10/11 x64 <span aria-hidden="true">·</span> MIT</p>
+        </div>
+
+        <aside class="signal" aria-label="DNS sorgu yolu">
+          <div class="signal-head">
+            <span class="signal-dot" aria-hidden="true"></span>
+            <span>Sorgu yolu</span>
+          </div>
+          <ol class="signal-list">
+            <li><span>İstemci</span><span class="arrow" aria-hidden="true">→</span><code>127.0.0.1:53</code></li>
+            <li><span>KalyxDNS</span><span class="arrow" aria-hidden="true">→</span><code>kural · önbellek · ölçüm</code></li>
+            <li><span>Upstream</span><span class="arrow" aria-hidden="true">→</span><code>DoH · DoT · UDP</code></li>
+          </ol>
+          <p class="signal-foot">Sistem DNS'i yalnızca yönetici izniyle yönlendirilir.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="ozellikler" class="section" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Özellikler</p>
+          <h2 id="features-title">Yerel DNS akışının tamamı.</h2>
+          <p>KalyxDNS sorguları 127.0.0.1 üzerinde karşılar; upstream seçimi, önbellek, kurallar ve sistem DNS yönetimi aynı panelde toplanır.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">01</span><h3>Yerel DNS proxy</h3></div>
+            <p>127.0.0.1:53 üzerinde UDP ve TCP dinler; isteğe bağlı IPv6 loopback desteğiyle sorguları tek noktada karşılar.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">02</span><h3>Ölçen upstream havuzu</h3></div>
+            <p>DoH, DoT ve UDP sunucularını birlikte kullanır. EWMA tabanlı RTT ölçümü, sağlık testleri ve hedge/failover ile yavaş veya hatalı sunucuyu devreden çıkarır.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">03</span><h3>Kural motoru</h3></div>
+            <p>Tam eşleşme, joker ve alan adı kuralları; Auto-Best, belirli sunucu ya da bloklama. Sorgular öncelik sırasına göre yönlendirilir.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">04</span><h3>TTL önbelleği</h3></div>
+            <p>TTL'e saygılı LRU önbellek, negatif yanıtlar ve RFC 8767 serve-stale desteği. Tekrarlanan sorgular upstream'e gitmeden yanıtlanır.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">05</span><h3>Canlı kayıtlar</h3></div>
+            <p>Son sorgular, protokol, RTT ve hatalar panelde anlık görünür. Yerel API ve gömülü arayüz sayesinde ek çalışma ortamı gerekmez.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">06</span><h3>Windows DNS yönetimi</h3></div>
+            <p>Sistem DNS'ini yönetici izniyle yönlendirir, özgün ayarları yedekler ve normal çıkışta geri yükler. Çökme kurtarma için durum dosyası tutulur.</p>
+          </article>
+        </div>
+
+        <p class="note"><strong>Varsayılan sunucu yok.</strong> Kurulumla birlikte hiçbir DNS sunucusu gelmez. En az bir DoH, DoT veya UDP sunucusu ekleyene kadar sorgular SERVFAIL döner; otomatik DNS yalnızca en az bir etkin sunucu varken açılabilir.</p>
+      </div>
+    </section>
+
+    <section id="indir" class="section" aria-labelledby="download-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">İndirme</p>
+          <h2 id="download-title">İndir ve kur.</h2>
+          <p>Windows 10/11 x64 için tek bir kurulum paketi. Kurulumdan sonra upstream sunucularınızı kendiniz eklersiniz.</p>
+        </div>
+
+        <div class="download-panel">
+          <div class="download-main">
+            <p class="file-name">KalyxDNS-Setup-1.0.0.exe</p>
+            <dl class="filefacts">
+              <div><dt>Sürüm</dt><dd>1.0.0</dd></div>
+              <div><dt>Platform</dt><dd>Windows 10/11 x64</dd></div>
+              <div><dt>Boyut</dt><dd>3,4 MB</dd></div>
+            </dl>
+            <a class="btn btn-primary btn-wide" href="/downloads/KalyxDNS-Setup-1.0.0.exe" download="KalyxDNS-Setup-1.0.0.exe">Setup'ı indir <span aria-hidden="true">↓</span></a>
+            <p class="small download-note">Kurulum yönetici izni ister; uygulamayı Program Files'a kurar, Başlat Menüsü kısayolu ve kaldırma kaydı oluşturur.</p>
+          </div>
+
+          <div class="checksum">
+            <div class="checksum-head">
+              <h3>SHA-256</h3>
+              <button class="copy" type="button" data-copy-hash hidden>Kopyala</button>
+            </div>
+            <code class="hash" id="setup-sha256">4e21d3a5fa3bcd19e3fada86cab7e55ed385c2fa3868707df420614ef209bbe7</code>
+            <p class="small">PowerShell ile doğrulayın:</p>
+            <pre class="command"><code>Get-FileHash .\KalyxDNS-Setup-1.0.0.exe -Algorithm SHA256</code></pre>
+            <p class="small">Referans dosyası: <a href="/downloads/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
+            <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+          </div>
+        </div>
+
+        <p class="unsigned-note">Kurulum paketi imzasızdır. Windows SmartScreen az bilinen bir uygulama için uyarı gösterebilir; dosyanın SHA-256 değerini yukarıdaki hash ve SHA256SUMS.txt ile karşılaştırın.</p>
+      </div>
+    </section>
+
+    <section id="kurulum" class="section" aria-labelledby="setup-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Kurulum</p>
+          <h2 id="setup-title">Kurulumdan ilk sorguya.</h2>
+        </div>
+
+        <ol class="steps">
+          <li>
+            <h3>Setup'ı çalıştır</h3>
+            <p>Yönetici izniyle kurulumu tamamla. Uygulama <code>C:\Program Files\KalyxDNS</code> altına yerleşir ve Başlat Menüsü'ne kısayol eklenir.</p>
+          </li>
+          <li>
+            <h3>KalyxDNS'yi aç</h3>
+            <p>Başlat Menüsü'nden aç. Yönetici değilsen uyarı gelir; <strong>Evet</strong> UAC ile yeniden başlatır, <strong>Hayır</strong> sınırlı modda devam eder.</p>
+          </li>
+          <li>
+            <h3>Sunucu ekle</h3>
+            <p><strong>Sunucular → Sunucu Ekle</strong> ile kendi DoH, DoT veya UDP upstream'ini tanımla. Hazır sunucu listesi yoktur.</p>
+          </li>
+          <li>
+            <h3>Sistem DNS'ini yönlendir</h3>
+            <p><strong>Ayarlar → Windows Entegrasyonu</strong> altında <strong>Sistem DNS'ini otomatik yönlendir</strong> seçeneğini aç. Özgün DNS ayarları yedeklenir.</p>
+          </li>
+          <li>
+            <h3>Gizli başlangıcı kullan</h3>
+            <p>Otomatik DNS açıldığında başlangıç görevi de etkinleşir. Bilgisayar açıldığında panel gizli kalır; arayüzü Başlat aramasından veya tepsi menüsündeki <strong>Pencereyi Aç</strong>'tan açabilirsin.</p>
+          </li>
+        </ol>
+
+        <p class="note">Uygulamayı kapatırken sistem tepsisindeki <strong>Çıkış (DNS Geri Yükle)</strong> seçeneğini kullanmak özgün DNS ayarlarını geri getirir.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a class="brand brand-small" href="/" aria-label="KalyxDNS ana sayfa">
+          <img src="/assets/logo.png" width="24" height="24" alt="">
+          <span>KalyxDNS</span>
+        </a>
+        <p>Windows için yerel DNS proxy. Kaynak kodu MIT lisansıyla açıktır.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Alt gezinme">
+        <a href="https://github.com/AxonFlix/KalyxDNS" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/AxonFlix/KalyxDNS/blob/main/README.md" target="_blank" rel="noopener noreferrer">Dokümantasyon</a>
+        <a href="https://github.com/AxonFlix/KalyxDNS/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Lisans</a>
+        <a href="/downloads/SHA256SUMS.txt">SHA-256</a>
+      </nav>
+    </div>
+    <div class="wrap footer-foot">
+      <p>Bu sayfa çerez, izleme veya üçüncü taraf yazı tipi/komut dosyası kullanmaz.</p>
+      <p>KalyxDNS · AxonFlix</p>
+    </div>
+  </footer>
+</body>
+</html>
