@@ -220,7 +220,8 @@ KalyxDNS/
 │  └─ release-notes/
 │     ├─ README.md
 │     ├─ summary-template.md
-│     └─ v1.0.0.md
+│     ├─ v1.0.0.md
+│     └─ v1.1.0.md
 ├─ cmd/kalyxdns/
 │  ├─ main.go                       # CLI, yaşam döngüsü, tepsi, tek örnek kilidi
 │  ├─ kalyxdns.manifest             # DPI, asInvoker, Win10/11 uyumluluğu
@@ -380,11 +381,11 @@ Yerel derleme için Go ve NSIS 3.x gerekir; betik NSIS'i PATH'te veya
 Sürüm etiketiyle uyumlu çıktı üretmek için:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\build_installer.ps1 -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File tools\build_installer.ps1 -Version 1.1.0
 ```
 
-Betik `dist\` altında `KalyxDNS-Setup-1.0.0.exe`, `KalyxDNS-Setup.exe`,
-`KalyxDNS-1.0.0.exe` ve `SHA256SUMS.txt` dosyalarını üretir. NSIS betiği UTF-8 BOM ile
+Betik `dist\` altında `KalyxDNS-Setup-1.1.0.exe`, `KalyxDNS-Setup.exe`,
+`KalyxDNS-1.1.0.exe` ve `SHA256SUMS.txt` dosyalarını üretir. NSIS betiği UTF-8 BOM ile
 kaydedilmelidir; aksi halde Türkçe metinler yanlış kodlanır.
 
 ### Sürüm yayınlama (GitHub Actions)
@@ -404,8 +405,9 @@ güncel dosya adı/boyut/SHA-256 bilgisi ve kısa tanıtım paragraflarıyla sab
 Altında yalnızca `### Neler Yeni (TR)` ve `### What's New (EN)` başlıkları yer alır.
 Workflow kök `README.md` dosyasını release notu olarak kullanmaz.
 
-İlk sürüm için `v1.0.0` tag'i uygulamanın mevcut Go sürümüyle uyumludur. Farklı bir
-sürüm numarası yayınlanacaksa uygulama içi sürüm bilgisinin ayrıca güncellenmesi gerekir.
+Yayınlanacak sürüm numarası `internal/app.Version`, kurulum paketi `-Version` parametresi
+ve push edilen `vX.Y.Z` tag'i ile aynı olmalıdır; sürüm artırıldığında bu üç değer birlikte
+güncellenmelidir.
 Workflow, release sonrasında `web/index.html` ve `web/en/index.html` içindeki sürüm,
 dosya adı, boyut, SHA-256, doğrulama komutu, GitHub indirme bağlantıları ve JSON-LD
 `softwareVersion`/`downloadUrl` alanlarını günceller; bu değişikliği `main` dalına bot

@@ -58,4 +58,4 @@ git push origin v1.0.0
 
 The workflow validates the tag, tests and builds the project, creates the NSIS setup
 and portable executable, publishes the GitHub Release and updates the release fields
-in `web/index.html` on `main`.
+(including JSON-LD) in `web/index.html` and `web/en/index.html` on `main`.

@@ -7,10 +7,10 @@ SetCompressor /SOLID lzma
 
 !define APP_NAME "KalyxDNS"
 !ifndef VERSION
-  !define VERSION "1.0.0"
+  !define VERSION "1.1.0"
 !endif
 !ifndef VERSION_NUMERIC
-  !define VERSION_NUMERIC "1.0.0.0"
+  !define VERSION_NUMERIC "1.1.0.0"
 !endif
 !define PUBLISHER "AxonFlix"
 !define PROJECT_URL "https://github.com/AxonFlix/KalyxDNS"

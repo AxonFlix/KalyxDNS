@@ -12,8 +12,13 @@
       "permanent": true
     },
     {
+      "source": "/downloads/KalyxDNS-Setup-1.1.0.exe",
+      "destination": "https://github.com/AxonFlix/KalyxDNS/releases/download/v1.1.0/KalyxDNS-Setup-1.1.0.exe",
+      "permanent": true
+    },
+    {
       "source": "/downloads/SHA256SUMS.txt",
-      "destination": "https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/SHA256SUMS.txt",
+      "destination": "https://github.com/AxonFlix/KalyxDNS/releases/download/v1.1.0/SHA256SUMS.txt",
       "permanent": true
     }
   ],

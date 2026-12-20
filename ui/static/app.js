@@ -785,7 +785,7 @@
     const enabledRules = rules.filter(function (rule) { return rule.enabled; }).length;
     setText('nav-servers-count', enabledServers + '/' + servers.length);
     setText('nav-rules-count', enabledRules + '/' + rules.length);
-    const version = data.runtime && data.runtime.version ? data.runtime.version : '1.0.0';
+    const version = data.runtime && data.runtime.version ? data.runtime.version : '1.1.0';
     setText('side-version', 'v' + version);
   }
 
@@ -1132,7 +1132,7 @@
     setText('diag-statefile', runtime.state_path || '—');
     renderDataDirDiagnostics(runtime);
 
-    const version = runtime.version || '1.0.0';
+    const version = runtime.version || '1.1.0';
     setText('info-version', version);
     setText('info-ui-url', runtime.ui_url || '—');
     setText('info-data-dir', runtime.data_dir || '—');

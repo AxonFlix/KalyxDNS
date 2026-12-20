@@ -122,7 +122,7 @@ func (c *dohClient) exchangeRoute(ctx context.Context, route dohRoute, out *dns.
 	}
 	httpReq.Header.Set("Content-Type", "application/dns-message")
 	httpReq.Header.Set("Accept", "application/dns-message")
-	httpReq.Header.Set("User-Agent", "KalyxDNS/1.0")
+	httpReq.Header.Set("User-Agent", "KalyxDNS/1.1.0")
 	httpReq.ContentLength = int64(len(wire))
 
 	httpResp, err := route.client.Do(httpReq)

@@ -121,7 +121,7 @@ func newServiceLogger(dataDir string, override *log.Logger) (*log.Logger, func()
 }
 
 // Version is the application version reported by the API and --version.
-const Version = "1.0.0"
+const Version = "1.1.0"
 
 func formatError(prefix string, err error) string {
 	if err == nil {

@@ -17,7 +17,7 @@ archive when it is missing.
 Go executable name or full path. Defaults to "go".
 
 .PARAMETER Version
-Release version in MAJOR.MINOR.PATCH form, without a leading "v". Defaults to "1.0.0".
+Release version in MAJOR.MINOR.PATCH form, without a leading "v". Defaults to "1.1.0".
 
 .PARAMETER Nsis
 Full path to makensis.exe. Defaults to auto-discovery.
@@ -31,7 +31,7 @@ Download the pinned NSIS 3.11 archive into .tools\nsis when makensis.exe is miss
 [CmdletBinding()]
 param(
     [string]$Go = 'go',
-    [string]$Version = '1.0.0',
+    [string]$Version = '1.1.0',
     [string]$Nsis = '',
     [switch]$SkipAppBuild,
     [switch]$DownloadNsis
