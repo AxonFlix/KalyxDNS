@@ -4,8 +4,6 @@
 # Binaries for programs and plugins
 *.exe
 *.exe~
-# The published Windows installer is an intentional release artifact
-!web/downloads/KalyxDNS-Setup-*.exe
 *.dll
 *.so
 *.dylib

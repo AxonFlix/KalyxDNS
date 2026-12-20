@@ -4,6 +4,20 @@
 
 <h1 align="center">KalyxDNS</h1>
 
+<p align="center"><strong>English</strong></p>
+
+<p align="center">
+  <strong>Local DNS proxy, rule engine and control panel for Windows 10/11</strong>
+</p>
+
+<p>
+KalyxDNS is a local DNS proxy and control panel for Windows 10/11 written in Go. It
+listens on <code>127.0.0.1:53</code>, applies priority rules, caches answers with RFC 8767
+serve-stale, and forwards queries through an EWMA-scored pool of DoH, DoT and UDP
+upstreams with hedged failover. The upstream list starts empty; add your own resolvers
+and manage system DNS with safe backup and restore.
+</p>
+
 <p align="center">
   <strong>Windows için yerel DNS proxy, kural motoru ve kontrol paneli</strong><br>
   <a href="https://kalyxdns.com">kalyxdns.com</a> · <code>github.com/AxonFlix/KalyxDNS</code>
@@ -16,8 +30,8 @@
 </p>
 
 <p align="center">
-  <a href="web/downloads/KalyxDNS-Setup-1.0.0.exe"><strong>Windows kurulum paketini indir</strong></a><br>
-  <sub><code>KalyxDNS-Setup-1.0.0.exe</code> · 3,4 MB · SHA-256 <code>4e21d3a5fa3bcd19e3fada86cab7e55ed385c2fa3868707df420614ef209bbe7</code></sub>
+  <a href="https://github.com/AxonFlix/KalyxDNS/releases/latest"><strong>Windows kurulum paketini indir</strong></a><br>
+  <sub>En güncel sürüm, SHA-256 ve sürüm notları GitHub Releases'ta</sub>
 </p>
 
 KalyxDNS, Windows 10/11 üzerinde çalışan yerel bir DNS proxy'dir. `127.0.0.1:53`
@@ -38,11 +52,11 @@ uyumlu, mat ve nötr bir koyu temadır: parlak gradyanlar, neon efektleri ve şi
 
 ## Hızlı Başlangıç
 
-1. Kalıcı kurulum için [KalyxDNS-Setup-1.0.0.exe](web/downloads/KalyxDNS-Setup-1.0.0.exe)
-   paketini çalıştırın. Setup yönetici izniyle uygulamayı `C:\Program Files\KalyxDNS`
-   altına kurar, Başlat Menüsü kısayolunu oluşturur ve kaldırma kaydını ekler. Dilerseniz
-   doğrudan `KalyxDNS.exe` çalıştırıp **Durum → Program Files'a Kur** seçeneğini de
-   kullanabilirsiniz.
+1. Güncel kurulum paketini [GitHub Releases](https://github.com/AxonFlix/KalyxDNS/releases/latest)
+   sayfasından indirin; dosya adı `KalyxDNS-Setup-<sürüm>.exe` biçimindedir. Setup yönetici
+   izniyle uygulamayı `C:\Program Files\KalyxDNS` altına kurar, Başlat Menüsü kısayolunu
+   oluşturur ve kaldırma kaydını ekler. Dilerseniz doğrudan `KalyxDNS.exe` çalıştırıp
+   **Durum → Program Files'a Kur** seçeneğini de kullanabilirsiniz.
 2. Uygulamayı açın. Yönetici değilseniz **Yönetici izni gerekli** uyarısı çıkar;
    **Evet** UAC ile yönetici olarak yeniden başlatır, **Hayır** sınırlı modda devam
    eder. Yönetici olarak başlatıldığında bu uyarı gösterilmez.
@@ -149,6 +163,12 @@ Yanıt → önbellek → canlı log + metrik → istemci
 
 ```text
 KalyxDNS/
+├─ .github/
+│  ├─ workflows/release.yml
+│  └─ release-notes/
+│     ├─ README.md
+│     ├─ summary-template.md
+│     └─ v1.0.0.md
 ├─ cmd/kalyxdns/
 │  ├─ main.go                       # CLI, yaşam döngüsü, tepsi, tek örnek kilidi
 │  ├─ kalyxdns.manifest             # DPI, asInvoker, Win10/11 uyumluluğu
@@ -189,13 +209,15 @@ KalyxDNS/
 │  ├─ index.html                    # statik tanıtım/indirme sayfası
 │  ├─ styles.css
 │  ├─ app.js
+│  ├─ sitemap.xml                   # arama motoru site haritası
 │  ├─ robots.txt
 │  ├─ favicon.ico
-│  ├─ assets/logo.png
-│  └─ downloads/                    # Setup paketi + SHA256SUMS.txt
+│  └─ assets/logo.png
 ├─ tools/
 │  ├─ generate_logo.py             # marka varlıklarını üretir
 │  ├─ build_installer.ps1          # Go + NSIS derleme ve SHA-256 akışı
+│  ├─ render_release_notes.ps1     # sabit özet + sürüm notlarını birleştirir
+│  ├─ update_site_release.ps1      # site sürüm/SHA alanlarını günceller
 │  └─ logo-preview.png
 ├─ vercel.json                      # Vercel statik yapılandırması
 ├─ go.mod / go.sum
@@ -284,18 +306,10 @@ gerekir.
 
 ### Kurulum paketi (NSIS)
 
-Hazır Windows kurulum paketi `web/downloads/KalyxDNS-Setup-1.0.0.exe` olarak depoda
-bulunur:
-
-- Boyut: 3.562.740 bayt (3,4 MB)
-- SHA-256: `4e21d3a5fa3bcd19e3fada86cab7e55ed385c2fa3868707df420614ef209bbe7`
-- Betik: `installer/KalyxDNS.nsi` (NSIS 3.x, Unicode, UTF-8 BOM)
-
-Doğrulama:
-
-```powershell
-Get-FileHash .\web\downloads\KalyxDNS-Setup-1.0.0.exe -Algorithm SHA256
-```
+Kurulum paketleri GitHub Releases sayfasında `KalyxDNS-Setup-<sürüm>.exe` adıyla
+yayınlanır. Release otomasyonu her sürüm için ayrıca sabit adlı `KalyxDNS-Setup.exe`
+kopyasını, taşınabilir `KalyxDNS-<sürüm>.exe` dosyasını ve `SHA256SUMS.txt` dosyasını
+üretir.
 
 Setup yönetici izni ister; uygulamayı `C:\Program Files\KalyxDNS` altına kopyalar, ortak
 Başlat Menüsü kısayolunu oluşturur, isteğe bağlı masaüstü kısayolu sunar ve Uygulamalar
@@ -304,33 +318,60 @@ girdilerini ve varsa `KalyxDNS` Task Scheduler görevini temizler;
 `%LOCALAPPDATA%\KalyxDNS` altındaki kullanıcı verilerini silmez. Kaldırmadan önce
 uygulamayı tepsi menüsündeki **Çıkış (DNS Geri Yükle)** ile kapatın.
 
-Yeniden derlemek için Go ve NSIS 3.11 gerekir; betik NSIS'i PATH'te veya
-`.tools\nsis\nsis-3.11\makensis.exe` altında arar. Eksikse `-DownloadNsis` ile indirir:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\build_installer.ps1
-```
-
-Betik `KalyxDNS.exe`'yi yeniden derler, setup paketini üretir ve
-`web/downloads/SHA256SUMS.txt` dosyasını günceller; ardından sitedeki ve bu bölümdeki
-SHA-256 değerini yeni çıktıya göre güncelleyin. NSIS betiği UTF-8 BOM ile kaydedilmelidir;
-aksi halde Türkçe metinler yanlış kodlanır.
-
 Kurulum paketi kod imzalı değildir. SmartScreen bilinmeyen yayıncı uyarabildiği için
 SHA-256 doğrulaması önerilir.
+
+Yerel derleme için Go ve NSIS 3.x gerekir; betik NSIS'i PATH'te veya
+`.tools\nsis\nsis-3.11\makensis.exe` altında arar. Eksikse `-DownloadNsis` ile indirir.
+Sürüm etiketiyle uyumlu çıktı üretmek için:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\build_installer.ps1 -Version 1.0.0
+```
+
+Betik `dist\` altında `KalyxDNS-Setup-1.0.0.exe`, `KalyxDNS-Setup.exe`,
+`KalyxDNS-1.0.0.exe` ve `SHA256SUMS.txt` dosyalarını üretir. NSIS betiği UTF-8 BOM ile
+kaydedilmelidir; aksi halde Türkçe metinler yanlış kodlanır.
+
+### Sürüm yayınlama (GitHub Actions)
+
+Bir sürüm yayınlamak için:
+
+1. `.github/release-notes/v<X.Y.Z>.md` dosyasını
+   [release notes rehberine](.github/release-notes/README.md) uygun biçimde oluşturun.
+2. `v<X.Y.Z>` biçiminde bir tag oluşturup push edin.
+
+`.github/workflows/release.yml` bu tag ile tetiklenir; testleri ve Go derlemesini yapar,
+NSIS setup paketini üretir, SHA-256 özetini hesaplar, iki dilli release notlarını
+`.github/release-notes/summary-template.md` ve ilgili sürüm dosyasından oluşturur ve
+GitHub Release'e tüm dosyaları yükler. Release notlarının üst özet bloğu; logo, başlık,
+site/GitHub bağlantıları, Go 1.26+, Windows 10/11 ve MIT rozetleri, kurulum bağlantısı,
+güncel dosya adı/boyut/SHA-256 bilgisi ve kısa tanıtım paragraflarıyla sabit kalır.
+Altında yalnızca `## Neler Yeni (TR)` ve `## What's New (EN)` başlıkları yer alır.
+Workflow kök `README.md` dosyasını release notu olarak kullanmaz.
+
+İlk sürüm için `v1.0.0` tag'i uygulamanın mevcut Go sürümüyle uyumludur. Farklı bir
+sürüm numarası yayınlanacaksa uygulama içi sürüm bilgisinin ayrıca güncellenmesi gerekir.
+Workflow, release sonrasında `web/index.html` içindeki sürüm, dosya adı, boyut, SHA-256,
+doğrulama komutu ve GitHub indirme bağlantılarını günceller ve bu değişikliği `main`
+dalına bot commit'iyle push eder; Vercel Git entegrasyonu varsa site yeniden yayınlanır.
+`main` dalında workflow bot commit'lerine izin verilmesi gerekir.
 
 ### İndirme sitesi (Vercel)
 
 Statik sayfa kaynakları `web/` altındadır: `index.html`, `styles.css`, `app.js`,
-`assets/logo.png`, `favicon.ico`, `robots.txt` ve `downloads/`. Kök dizindeki
+`assets/logo.png`, `favicon.ico`, `sitemap.xml` ve `robots.txt`. Kök dizindeki
 `vercel.json`, çerçeve tespitini ve derleme adımını kapatır; çıktı dizinini `web` olarak
 verir. Vercel projesi depo kökünden içe aktarıldığında ek ayar gerekmeden `/` adresinde
 yayınlanır.
 
-- İndirme adresi: `/downloads/KalyxDNS-Setup-1.0.0.exe`
-- SHA-256 hem indirme kartında hem `web/downloads/SHA256SUMS.txt` dosyasında yer alır.
+- İndirme bağlantıları her sürümde ilgili GitHub Release asset'ine güncellenir; sayfa
+  güncel sürüm, dosya adı, boyut, SHA-256, PowerShell doğrulama komutu ve GitHub Releases
+  bağlantısını gösterir.
+- `web/sitemap.xml`, `https://kalyxdns.com/` adresini listeler; `web/robots.txt` bu
+  sitemap'e bağlantı verir.
 - Sayfa çerez, izleme, harici yazı tipi veya üçüncü taraf komut dosyası yüklemez; tüm
-  varlıklar depodadır.
+  varlıklar depodadır. GitHub bağlantıları dışarıya gider.
 
 ### Neden manifestte `requireAdministrator` yok?
 

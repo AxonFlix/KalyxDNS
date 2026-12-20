@@ -9,8 +9,11 @@
   <meta name="theme-color" content="#0b0e13">
   <meta name="robots" content="index,follow">
   <meta property="og:type" content="website">
+  <meta property="og:url" content="https://kalyxdns.com/">
   <meta property="og:title" content="KalyxDNS — Windows için yerel DNS proxy">
   <meta property="og:description" content="DoH, DoT ve UDP upstream'ler, kural motoru, önbellek ve güvenli sistem DNS yönetimi.">
+  <link rel="canonical" href="https://kalyxdns.com/">
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="/assets/logo.png">
@@ -31,7 +34,7 @@
         <a class="nav-optional" href="#indir">İndir</a>
         <a class="nav-optional" href="#kurulum">Kurulum</a>
         <a class="nav-optional" href="https://github.com/AxonFlix/KalyxDNS" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a class="nav-download" href="/downloads/KalyxDNS-Setup-1.0.0.exe" download>Setup'ı indir</a>
+        <a class="nav-download" data-release-download-url href="https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/KalyxDNS-Setup-1.0.0.exe">Setup'ı indir</a>
       </nav>
     </div>
   </header>
@@ -45,10 +48,10 @@
           <h1 id="hero-title"><span class="h1-lead">Windows için</span> <span class="h1-main">yerel DNS proxy.</span></h1>
           <p class="lede">KalyxDNS, sorgularınızı <code>127.0.0.1:53</code> üzerinde karşılar; DoH, DoT ve UDP sunucularını tek havuzda toplar, ölçer, önbelleğe alır ve kurallarınıza göre yönlendirir.</p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="/downloads/KalyxDNS-Setup-1.0.0.exe" download="KalyxDNS-Setup-1.0.0.exe">Setup'ı indir <span aria-hidden="true">↓</span></a>
+            <a class="btn btn-primary" data-release-download-url href="https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/KalyxDNS-Setup-1.0.0.exe">Setup'ı indir <span aria-hidden="true">↓</span></a>
             <a class="btn btn-ghost" href="https://github.com/AxonFlix/KalyxDNS" target="_blank" rel="noopener noreferrer">Kaynak kodu</a>
           </div>
-          <p class="hero-meta">Sürüm 1.0.0 <span aria-hidden="true">·</span> Windows 10/11 x64 <span aria-hidden="true">·</span> MIT</p>
+          <p class="hero-meta">Sürüm <span data-release-version>1.0.0</span> <span aria-hidden="true">·</span> Windows 10/11 x64 <span aria-hidden="true">·</span> MIT</p>
         </div>
 
         <aside class="signal" aria-label="DNS sorgu yolu">
@@ -115,30 +118,34 @@
 
         <div class="download-panel">
           <div class="download-main">
-            <p class="file-name">KalyxDNS-Setup-1.0.0.exe</p>
+            <p class="file-name" data-release-filename>KalyxDNS-Setup-1.0.0.exe</p>
             <dl class="filefacts">
-              <div><dt>Sürüm</dt><dd>1.0.0</dd></div>
+              <div><dt>Sürüm</dt><dd><span data-release-version>1.0.0</span></dd></div>
               <div><dt>Platform</dt><dd>Windows 10/11 x64</dd></div>
-              <div><dt>Boyut</dt><dd>3,4 MB</dd></div>
+              <div><dt>Boyut</dt><dd><span data-release-size>3,2 MB</span></dd></div>
             </dl>
-            <a class="btn btn-primary btn-wide" href="/downloads/KalyxDNS-Setup-1.0.0.exe" download="KalyxDNS-Setup-1.0.0.exe">Setup'ı indir <span aria-hidden="true">↓</span></a>
+            <a class="btn btn-primary btn-wide" data-release-download-url href="https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/KalyxDNS-Setup-1.0.0.exe">Setup'ı indir <span aria-hidden="true">↓</span></a>
+            <div class="verify-summary">
+              <p class="verify-label">SHA-256 doğrulama özeti</p>
+              <div class="hash-row">
+                <code class="hash" id="setup-sha256" data-release-sha256>663bc5350cbff607dd17c1d8fc669bcfbc97eae9a1c62fda54999caa43839c4c</code>
+                <button class="copy" type="button" data-copy-hash hidden>Kopyala</button>
+              </div>
+              <p class="small smartscreen-note"><strong>SmartScreen notu:</strong> Kurulum paketi imzasızdır; Windows “Bilinmeyen yayıncı” uyarısı gösterebilir. Dosyayı çalıştırmadan önce SHA-256 değerini yukarıdaki özetle karşılaştırın.</p>
+              <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+            </div>
             <p class="small download-note">Kurulum yönetici izni ister; uygulamayı Program Files'a kurar, Başlat Menüsü kısayolu ve kaldırma kaydı oluşturur.</p>
           </div>
 
           <div class="checksum">
             <div class="checksum-head">
-              <h3>SHA-256</h3>
-              <button class="copy" type="button" data-copy-hash hidden>Kopyala</button>
+              <h3>Doğrulama</h3>
             </div>
-            <code class="hash" id="setup-sha256">4e21d3a5fa3bcd19e3fada86cab7e55ed385c2fa3868707df420614ef209bbe7</code>
-            <p class="small">PowerShell ile doğrulayın:</p>
-            <pre class="command"><code>Get-FileHash .\KalyxDNS-Setup-1.0.0.exe -Algorithm SHA256</code></pre>
-            <p class="small">Referans dosyası: <a href="/downloads/SHA256SUMS.txt">SHA256SUMS.txt</a></p>
-            <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+            <p class="small">PowerShell ile karşılaştırın:</p>
+            <pre class="command"><code data-release-verify-command>Get-FileHash .\KalyxDNS-Setup-1.0.0.exe -Algorithm SHA256</code></pre>
+            <p class="small">Alternatif referans: <a data-release-checksum-url href="https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA256SUMS.txt</a></p>
           </div>
         </div>
-
-        <p class="unsigned-note">Kurulum paketi imzasızdır. Windows SmartScreen az bilinen bir uygulama için uyarı gösterebilir; dosyanın SHA-256 değerini yukarıdaki hash ve SHA256SUMS.txt ile karşılaştırın.</p>
       </div>
     </section>
 
@@ -190,7 +197,7 @@
         <a href="https://github.com/AxonFlix/KalyxDNS" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/AxonFlix/KalyxDNS/blob/main/README.md" target="_blank" rel="noopener noreferrer">Dokümantasyon</a>
         <a href="https://github.com/AxonFlix/KalyxDNS/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Lisans</a>
-        <a href="/downloads/SHA256SUMS.txt">SHA-256</a>
+        <a data-release-checksum-url href="https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA-256</a>
       </nav>
     </div>
     <div class="wrap footer-foot">

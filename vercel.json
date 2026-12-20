@@ -25,19 +25,6 @@
           "value": "camera=(), microphone=(), geolocation=()"
         }
       ]
-    },
-    {
-      "source": "/downloads/KalyxDNS-Setup-1.0.0.exe",
-      "headers": [
-        {
-          "key": "Content-Disposition",
-          "value": "attachment; filename=\"KalyxDNS-Setup-1.0.0.exe\""
-        },
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=3600"
-        }
-      ]
     }
   ]
 }

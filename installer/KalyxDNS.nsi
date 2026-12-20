@@ -6,7 +6,12 @@ Unicode True
 SetCompressor /SOLID lzma
 
 !define APP_NAME "KalyxDNS"
-!define VERSION "1.0.0"
+!ifndef VERSION
+  !define VERSION "1.0.0"
+!endif
+!ifndef VERSION_NUMERIC
+  !define VERSION_NUMERIC "1.0.0.0"
+!endif
 !define PUBLISHER "AxonFlix"
 !define PROJECT_URL "https://github.com/AxonFlix/KalyxDNS"
 
@@ -28,7 +33,7 @@ SetCompressor /SOLID lzma
 !define MUI_WELCOMEPAGE_TEXT "Bu sihirbaz KalyxDNS'yi bilgisayarınıza kurar.$\r$\n$\r$\nKalyxDNS, Windows için yerel DNS proxy ve kontrol panelidir. Kurulumdan sonra bir DoH, DoT veya UDP sunucusu ekleyip sistem DNS yönlendirmesini etkinleştirebilirsiniz.$\r$\n$\r$\nDevam etmek için İleri'ye tıklayın."
 
 Name "${APP_NAME} ${VERSION}"
-OutFile "..\web\downloads\${APP_NAME}-Setup-${VERSION}.exe"
+OutFile "..\dist\${APP_NAME}-Setup-${VERSION}.exe"
 InstallDir "$PROGRAMFILES64\${APP_NAME}"
 InstallDirRegKey HKLM "Software\${APP_NAME}" "InstallDir"
 RequestExecutionLevel admin
@@ -36,7 +41,7 @@ BrandingText "${APP_NAME} ${VERSION}"
 ShowInstDetails show
 ShowUninstDetails show
 
-VIProductVersion "1.0.0.0"
+VIProductVersion "${VERSION_NUMERIC}"
 VIAddVersionKey "ProductName" "${APP_NAME}"
 VIAddVersionKey "CompanyName" "${PUBLISHER}"
 VIAddVersionKey "FileDescription" "${APP_NAME} kurulumu"

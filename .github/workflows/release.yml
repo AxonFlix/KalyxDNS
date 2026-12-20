@@ -1,0 +1,165 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          choco install nsis --version=3.11.0 -y --no-progress --allow-downgrade
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $makensis = Get-Command 'makensis.exe' -ErrorAction SilentlyContinue
+          if (-not $makensis) {
+            $roots = @(
+              [Environment]::GetFolderPath('ProgramFilesX86'),
+              [Environment]::GetFolderPath('ProgramFiles')
+            ) | Where-Object { $_ }
+            foreach ($root in $roots) {
+              $candidate = Join-Path $root 'NSIS\makensis.exe'
+              if (Test-Path -LiteralPath $candidate) {
+                $makensis = Get-Item -LiteralPath $candidate
+                break
+              }
+            }
+          }
+          if (-not $makensis) {
+            throw 'NSIS installation did not provide makensis.exe.'
+          }
+          $makensisPath = if ($makensis.Source) { $makensis.Source } else { $makensis.FullName }
+          Add-Content -Path $env:GITHUB_PATH -Value (Split-Path -Parent $makensisPath)
+          & $makensisPath /VERSION
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Validate tag and release notes file
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $match = [regex]::Match($tag, '^v(?<version>[0-9]+\.[0-9]+\.[0-9]+)$')
+          if (-not $match.Success) {
+            throw "Release tags must use the vMAJOR.MINOR.PATCH form: $tag"
+          }
+          $version = $match.Groups['version'].Value
+          $notes = ".github/release-notes/$tag.md"
+          if (-not (Test-Path -LiteralPath $notes)) {
+            throw "Missing version-specific release notes: $notes"
+          }
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$tag"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
+
+      - name: Run tests
+        shell: pwsh
+        run: |
+          go test -count=1 ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build executable and installer
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/build_installer.ps1 -Version "${{ steps.meta.outputs.version }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Read installer metadata and render release notes
+        id: artifacts
+        shell: pwsh
+        run: |
+          $version = "${{ steps.meta.outputs.version }}"
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $setup = "dist/KalyxDNS-Setup-$version.exe"
+          if (-not (Test-Path -LiteralPath $setup)) {
+            throw "Setup output not found: $setup"
+          }
+          $sha = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          $size = (Get-Item -LiteralPath $setup).Length
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "sha256=$sha"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "size=$size"
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/render_release_notes.ps1 `
+            -NotesPath ".github/release-notes/$tag.md" `
+            -OutputPath "dist/release-notes.md" `
+            -Version "$version" `
+            -Tag "$tag" `
+            -SetupBytes $size `
+            -SetupSha256 "$sha"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $version = "${{ steps.meta.outputs.version }}"
+          $repo = "${{ github.repository }}"
+          $assets = @(
+            "dist/KalyxDNS-Setup-$version.exe",
+            "dist/KalyxDNS-Setup.exe",
+            "dist/KalyxDNS-$version.exe",
+            "dist/SHA256SUMS.txt"
+          )
+          foreach ($asset in $assets) {
+            if (-not (Test-Path -LiteralPath $asset)) {
+              throw "Release asset not found: $asset"
+            }
+          }
+          gh release view $tag --repo $repo --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag --repo $repo "dist/KalyxDNS-Setup-$version.exe" "dist/KalyxDNS-Setup.exe" "dist/KalyxDNS-$version.exe" "dist/SHA256SUMS.txt" --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release edit $tag --repo $repo --title "KalyxDNS $tag" --notes-file "dist/release-notes.md"
+          }
+          else {
+            gh release create $tag --repo $repo --title "KalyxDNS $tag" --notes-file "dist/release-notes.md" "dist/KalyxDNS-Setup-$version.exe" "dist/KalyxDNS-Setup.exe" "dist/KalyxDNS-$version.exe" "dist/SHA256SUMS.txt"
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Update website release metadata
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $version = "${{ steps.meta.outputs.version }}"
+          $sha = "${{ steps.artifacts.outputs.sha256 }}"
+          $size = [long]"${{ steps.artifacts.outputs.size }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git checkout -B release-site origin/main
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/update_site_release.ps1 -Version "$version" -Tag "$tag" -SizeBytes $size -Sha256 "$sha"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $siteChanges = git status --porcelain -- web/index.html
+          if (-not $siteChanges) {
+            Write-Host 'Website already contains this release metadata.'
+            exit 0
+          }
+          git add -- web/index.html
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git commit -m "chore(release): update site metadata for $tag"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git push origin HEAD:main
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
