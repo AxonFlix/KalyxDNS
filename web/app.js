@@ -11,6 +11,21 @@
 
   copyButton.hidden = false;
 
+  const isTurkish = (document.documentElement.lang || "").toLowerCase().startsWith("tr");
+  const messages = isTurkish
+    ? {
+        copiedLabel: "Kopyalandı",
+        copiedStatus: "SHA-256 değeri kopyalandı.",
+        failedLabel: "Kopyalanamadı",
+        failedStatus: "SHA-256 değeri kopyalanamadı. Metni elle seçip kopyalayın."
+      }
+    : {
+        copiedLabel: "Copied",
+        copiedStatus: "SHA-256 value copied.",
+        failedLabel: "Copy failed",
+        failedStatus: "Could not copy the SHA-256 value. Select the text and copy it manually."
+      };
+
   const originalLabel = copyButton.textContent;
   let resetTimer = 0;
 
@@ -60,9 +75,9 @@
     }
 
     if (copied) {
-      showResult("Kopyalandı", "SHA-256 değeri kopyalandı.");
+      showResult(messages.copiedLabel, messages.copiedStatus);
     } else {
-      showResult("Kopyalanamadı", "SHA-256 değeri kopyalanamadı. Metni elle seçip kopyalayın.");
+      showResult(messages.failedLabel, messages.failedStatus);
     }
   });
 })();

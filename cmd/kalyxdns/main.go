@@ -21,7 +21,9 @@ import (
 	"github.com/AxonFlix/KalyxDNS/internal/activation"
 	"github.com/AxonFlix/KalyxDNS/internal/api"
 	"github.com/AxonFlix/KalyxDNS/internal/app"
+	"github.com/AxonFlix/KalyxDNS/internal/config"
 	"github.com/AxonFlix/KalyxDNS/internal/elevate"
+	"github.com/AxonFlix/KalyxDNS/internal/i18n"
 	"github.com/AxonFlix/KalyxDNS/internal/privacy"
 	"github.com/AxonFlix/KalyxDNS/internal/singleinstance"
 	"github.com/AxonFlix/KalyxDNS/internal/tray"
@@ -34,6 +36,7 @@ func main() {
 }
 
 func run(args []string) int {
+	language := i18n.Resolve("auto")
 	fs := flag.NewFlagSet("KalyxDNS", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	listen := fs.String("listen", "", "birincil DNS dinleme adresi (örn. 127.0.0.1:53); yalnızca bu çalıştırma için")
@@ -53,7 +56,7 @@ func run(args []string) int {
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(os.Stderr, "KalyxDNS: beklenmeyen argüman: %s\n", fs.Arg(0))
+		fmt.Fprintln(os.Stderr, i18n.Text(language, "main.error.unexpectedArg", fs.Arg(0)))
 		return 2
 	}
 	if *showVersion {
@@ -61,15 +64,16 @@ func run(args []string) int {
 		return 0
 	}
 	if *apiPort != 0 && (*apiPort < 1024 || *apiPort > 65535) {
-		fmt.Fprintln(os.Stderr, "KalyxDNS: --api-port 1024-65535 aralığında olmalıdır")
+		fmt.Fprintln(os.Stderr, i18n.Text(language, "main.error.apiPortRange"))
 		return 2
 	}
 
 	headless := *noTray
 	useDialogs := !headless && os.Getenv("KALYXDNS_NO_DIALOG") != "1"
-	fatal := func(title string, err error) int {
+	fatal := func(titleKey string, err error) int {
+		title := i18n.Text(language, titleKey)
 		message := privacy.MaskText(err.Error())
-		fmt.Fprintf(os.Stderr, "KalyxDNS: %s: %s\n", title, message)
+		fmt.Fprintf(os.Stderr, "%s: %s\n", title, message)
 		if useDialogs {
 			winmsg.Error(title, message)
 		}
@@ -86,8 +90,9 @@ func run(args []string) int {
 	}
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
-		return fatal("KalyxDNS başlatılamadı", fmt.Errorf("veri dizini çözümlenemedi: %w", err))
+		return fatal("main.title.startup", fmt.Errorf("%s: %w", i18n.Text(language, "main.error.resolveDataDir"), err))
 	}
+	language = startupLanguage(absDir)
 
 	// One process per data directory: a second instance must never restore or
 	// overwrite the DNS snapshot owned by the running one. An elevated relaunch
@@ -102,7 +107,7 @@ func run(args []string) int {
 		var lockErr error
 		lock, alreadyRunning, lockErr = singleinstance.Acquire(lockName)
 		if lockErr != nil {
-			return fatal("KalyxDNS başlatılamadı", lockErr)
+			return fatal("main.title.startup", lockErr)
 		}
 		if !alreadyRunning || *waitForLock <= 0 || !time.Now().Before(lockDeadline) {
 			break
@@ -117,13 +122,13 @@ func run(args []string) int {
 		defer lock.Release()
 	}
 	if alreadyRunning {
-		message := "KalyxDNS bu veri dizini için zaten çalışıyor. Kontrol panelini açmak için sistem tepsisindeki KalyxDNS simgesine tıklayın."
+		message := i18n.Text(language, "main.alreadyRunning")
 		if useDialogs && !*minimized {
 			// A normal second launch (Start menu, search, shortcut) should bring
 			// up the panel of the hidden running instance instead of only
 			// telling the user to use the tray.
 			if err := hints.Activate(key); err != nil {
-				winmsg.Info("KalyxDNS zaten çalışıyor", privacy.MaskText(message+"\n\n"+err.Error()))
+				winmsg.Info(i18n.Text(language, "main.title.alreadyRunning"), privacy.MaskText(message+"\n\n"+err.Error()))
 			}
 			return 0
 		}
@@ -137,19 +142,16 @@ func run(args []string) int {
 	// starts (--minimized), headless automation and KALYXDNS_NO_DIALOG=1 skip it
 	// so they never block boot or tests.
 	if useDialogs && !*minimized && !winnet.IsAdmin() {
-		warning := "KalyxDNS sistem DNS ayarlarını değiştirmek ve 53 portunu kullanmak için yönetici izni gerektirir.\n\n" +
-			"Yönetici olarak yeniden başlatılsın mı?\n\n" +
-			"Evet: UAC onayından sonra yönetici olarak açılır.\n" +
-			"Hayır: Sınırlı modda devam eder; sistem DNS yönlendirmesi kullanılamaz."
-		if winmsg.WarnConfirm("KalyxDNS - Yönetici izni gerekli", warning) {
+		warning := i18n.Text(language, "main.uac.message")
+		if winmsg.WarnConfirm(i18n.Text(language, "main.title.uacRequired"), warning) {
 			exePath, exeErr := os.Executable()
 			if exeErr != nil {
-				winmsg.Warning("KalyxDNS - Yönetici olarak yeniden başlatılamadı",
-					"Uygulama yolu belirlenemedi. Sınırlı modda devam ediliyor.")
+				winmsg.Warning(i18n.Text(language, "main.title.relaunchFailed"),
+					i18n.Text(language, "main.error.executablePath"))
 			} else if err := elevate.RelaunchArgs(exePath, absDir,
 				relaunchExtraArgs(*listen, *fallback, *apiPort, *noIPv6, *runSeconds)...); err != nil {
-				winmsg.Warning("KalyxDNS - Yönetici olarak yeniden başlatılamadı",
-					privacy.MaskText(err.Error())+"\n\nSınırlı modda devam ediliyor.")
+				winmsg.Warning(i18n.Text(language, "main.title.relaunchFailed"),
+					privacy.MaskText(err.Error())+"\n\n"+i18n.Text(language, "main.error.continueLimited"))
 			} else {
 				return 0
 			}
@@ -164,8 +166,9 @@ func run(args []string) int {
 		DisableIPv6:  *noIPv6,
 	})
 	if err != nil {
-		return fatal("KalyxDNS başlatılamadı", err)
+		return fatal("main.title.startup", err)
 	}
+	language = svc.EffectiveLanguage()
 	logger := svc.Logger()
 	rootCtx, cancelRoot := context.WithCancel(context.Background())
 	defer cancelRoot()
@@ -182,11 +185,11 @@ func run(args []string) int {
 		if cleanupErr == nil {
 			return startupErr
 		}
-		return errors.Join(startupErr, fmt.Errorf("kapanış sırasında sistem DNS geri yükleme hatası: %w", cleanupErr))
+		return errors.Join(startupErr, fmt.Errorf("%s: %w", i18n.Text(svc.EffectiveLanguage(), "main.error.shutdownDNS"), cleanupErr))
 	}
 
 	if err := svc.Init(rootCtx); err != nil {
-		return fatal("KalyxDNS başlatılamadı", withShutdownError(err, shutdownAfterFailure()))
+		return fatal("main.title.startup", withShutdownError(err, shutdownAfterFailure()))
 	}
 
 	apiServer, err := api.New(svc, api.Options{
@@ -194,10 +197,10 @@ func run(args []string) int {
 		Logger: logger,
 	})
 	if err != nil {
-		return fatal("Kontrol paneli başlatılamadı", withShutdownError(err, shutdownAfterFailure()))
+		return fatal("main.title.controlPanel", withShutdownError(err, shutdownAfterFailure()))
 	}
 	if err := apiServer.Start(); err != nil {
-		return fatal("Kontrol paneli başlatılamadı", withShutdownError(err, shutdownAfterFailure()))
+		return fatal("main.title.controlPanel", withShutdownError(err, shutdownAfterFailure()))
 	}
 	uiURL := apiServer.URL()
 	svc.SetUIURL(uiURL, apiServer.Port())
@@ -242,9 +245,10 @@ func run(args []string) int {
 			cancelRoot()
 			if shutdownErr != nil {
 				shutdownMessage := privacy.MaskText(shutdownErr.Error())
-				fmt.Fprintf(os.Stderr, "KalyxDNS kapanış hatası: %s\n", shutdownMessage)
+				shutdownTitle := i18n.Text(svc.EffectiveLanguage(), "main.title.shutdown")
+				fmt.Fprintf(os.Stderr, "%s: %s\n", shutdownTitle, shutdownMessage)
 				if interactive && useDialogs {
-					winmsg.Error("KalyxDNS kapanırken hata", shutdownMessage)
+					winmsg.Error(shutdownTitle, shutdownMessage)
 				}
 				code = 1
 			}
@@ -301,7 +305,7 @@ func run(args []string) int {
 	}()
 
 	if headless {
-		fmt.Printf("KalyxDNS %s çalışıyor. Kontrol paneli: %s\nÇıkmak için Ctrl+C.\n", app.Version, uiURL)
+		fmt.Println(i18n.Text(svc.EffectiveLanguage(), "main.headless.running", app.Version, uiURL))
 		<-rootCtx.Done()
 	} else {
 		if !*minimized {
@@ -331,6 +335,7 @@ func run(args []string) int {
 			Status: func() tray.Status {
 				state := svc.State()
 				return tray.Status{
+					Language:       state.Runtime.Language,
 					AutoDesired:    state.AutoDNS.Desired,
 					AutoActive:     state.AutoDNS.Active,
 					AutoCompatible: state.AutoDNS.Compatible,
@@ -344,6 +349,15 @@ func run(args []string) int {
 	}
 
 	return cleanup(true)
+}
+
+// startupLanguage reads the persisted interface language for dialogs shown
+// before the service (and its final data-directory resolution) is available.
+func startupLanguage(dataDir string) string {
+	if cfg, _, err := config.Load(config.ConfigPath(dataDir)); err == nil {
+		return i18n.Resolve(cfg.Settings.Language)
+	}
+	return i18n.Resolve("auto")
 }
 
 func instanceKey(dataDir string) string {

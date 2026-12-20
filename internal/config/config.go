@@ -99,17 +99,18 @@ func (r Rule) Clone() Rule { return r }
 // Settings contains user-adjustable runtime options. All durations are stored
 // in seconds or milliseconds explicitly in the field name.
 type Settings struct {
-	AutoApplyDNS     bool `json:"auto_apply_dns"`
-	FilterAAAA       bool `json:"filter_aaaa"`
-	RTTIntervalSec   int  `json:"rtt_interval_sec"`
-	CacheSize        int  `json:"cache_size"`
-	MinTTLSec        int  `json:"min_ttl_sec"`
-	MaxTTLSec        int  `json:"max_ttl_sec"`
-	ServeStale       bool `json:"serve_stale"`
-	StaleTTLSec      int  `json:"stale_ttl_sec"`
-	HedgeMs          int  `json:"hedge_ms"`
-	QueryTimeoutMs   int  `json:"query_timeout_ms"`
-	StartWithWindows bool `json:"start_with_windows"`
+	AutoApplyDNS     bool   `json:"auto_apply_dns"`
+	FilterAAAA       bool   `json:"filter_aaaa"`
+	RTTIntervalSec   int    `json:"rtt_interval_sec"`
+	CacheSize        int    `json:"cache_size"`
+	MinTTLSec        int    `json:"min_ttl_sec"`
+	MaxTTLSec        int    `json:"max_ttl_sec"`
+	ServeStale       bool   `json:"serve_stale"`
+	StaleTTLSec      int    `json:"stale_ttl_sec"`
+	HedgeMs          int    `json:"hedge_ms"`
+	QueryTimeoutMs   int    `json:"query_timeout_ms"`
+	StartWithWindows bool   `json:"start_with_windows"`
+	Language         string `json:"language"`
 }
 
 // Network contains listener settings that only take effect after a restart.
@@ -161,6 +162,7 @@ func DefaultSettings() Settings {
 		HedgeMs:          300,
 		QueryTimeoutMs:   4000,
 		StartWithWindows: false,
+		Language:         "auto",
 	}
 }
 
@@ -373,8 +375,24 @@ func Sanitize(cfg *Config) []string {
 	return warnings
 }
 
+func normalizeLanguageSetting(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "tr":
+		return "tr"
+	case "en":
+		return "en"
+	default:
+		return "auto"
+	}
+}
+
 func sanitizeSettings(s *Settings) []string {
 	var warnings []string
+	rawLanguage := strings.TrimSpace(s.Language)
+	s.Language = normalizeLanguageSetting(rawLanguage)
+	if rawLanguage != "" && !strings.EqualFold(rawLanguage, s.Language) {
+		warnings = append(warnings, fmt.Sprintf("language=%q desteklenmiyor, auto yapıldı", rawLanguage))
+	}
 	clamp := func(name string, value *int, min, max int) {
 		if *value < min {
 			warnings = append(warnings, fmt.Sprintf("%s=%d çok küçük, %d yapıldı", name, *value, min))
@@ -420,6 +438,7 @@ func maxInt(a, b int) int {
 // NormalizeSettings validates runtime settings supplied through the API.
 func NormalizeSettings(in Settings) (Settings, error) {
 	out := in
+	out.Language = normalizeLanguageSetting(out.Language)
 	if out.RTTIntervalSec < 3 || out.RTTIntervalSec > 3600 {
 		return out, fmt.Errorf("RTT kontrol sıklığı 3-3600 saniye aralığında olmalıdır")
 	}

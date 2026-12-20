@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Allow: /en/
 
 Sitemap: https://kalyxdns.com/sitemap.xml

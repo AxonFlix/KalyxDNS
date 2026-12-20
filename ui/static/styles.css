@@ -272,6 +272,51 @@ code {
   flex: 0 0 auto;
 }
 
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  min-height: 32px;
+  padding: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--bg-panel);
+}
+
+.lang-btn {
+  min-height: 26px;
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.lang-btn:hover {
+  background: var(--bg-raised);
+  color: var(--text);
+}
+
+.lang-btn.active {
+  background: #1b2b37;
+  color: #dff4fb;
+}
+
+.lang-btn:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.lang-sep {
+  color: var(--border-strong);
+  font-size: 12px;
+  line-height: 1;
+}
+
 .content {
   width: 100%;
   max-width: 1180px;

@@ -21,6 +21,7 @@ import (
 	"github.com/AxonFlix/KalyxDNS/internal/datadir"
 	"github.com/AxonFlix/KalyxDNS/internal/dnsserver"
 	"github.com/AxonFlix/KalyxDNS/internal/elevate"
+	"github.com/AxonFlix/KalyxDNS/internal/i18n"
 	"github.com/AxonFlix/KalyxDNS/internal/install"
 	"github.com/AxonFlix/KalyxDNS/internal/logstore"
 	"github.com/AxonFlix/KalyxDNS/internal/privacy"
@@ -568,7 +569,7 @@ func (s *Service) networkLoop() {
 				lastLog = ""
 				continue
 			}
-			compatible, _ := autoDNSCompatibility(s.isAdmin, s.dnsServer.Runtime(), s.dataDirFallback, countEnabledServers(s.cfg.Servers))
+			compatible, _ := autoDNSCompatibility(i18n.Resolve(s.cfg.Settings.Language), s.isAdmin, s.dnsServer.Runtime(), s.dataDirFallback, countEnabledServers(s.cfg.Servers))
 			if !compatible {
 				s.mu.Unlock()
 				continue

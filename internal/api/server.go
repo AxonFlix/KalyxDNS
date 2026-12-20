@@ -54,6 +54,7 @@ type Backend interface {
 	DeleteRule(id string) error
 	MoveRule(id string, direction int) error
 	UpdateSettings(update app.SettingsUpdate) error
+	SetLanguage(language string) error
 	SetAutoDNS(enabled bool) error
 	RestoreDNS() error
 	SetStartWithWindows(enabled bool) error
@@ -299,6 +300,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeBytes(w, r, "image/png", assets.LogoPNG)
+		return
+	case "/assets/i18n.js":
+		if !allowReadMethod(w, r) {
+			return
+		}
+		writeBytes(w, r, "application/javascript; charset=utf-8", ui.I18NJS)
 		return
 	case "/assets/app.js":
 		if !allowReadMethod(w, r) {
@@ -549,7 +556,7 @@ func (s *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 		return
 
-	case "system/auto-dns", "system/restore-dns", "system/startup", "system/install", "system/elevate", "system/open-ui":
+	case "system/auto-dns", "system/restore-dns", "system/startup", "system/install", "system/elevate", "system/open-ui", "system/language":
 		s.handleSystem(w, r, path)
 		return
 	}
@@ -686,6 +693,23 @@ func (s *Server) handleSystem(w http.ResponseWriter, r *http.Request, path strin
 		return
 	}
 	switch path {
+	case "system/language":
+		var payload struct {
+			Language string `json:"language"`
+		}
+		if err := decodeJSON(r, &payload); err != nil {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if strings.TrimSpace(payload.Language) == "" {
+			writeError(w, http.StatusBadRequest, "language alanı gerekli")
+			return
+		}
+		if err := s.backend.SetLanguage(payload.Language); err != nil {
+			s.backendError(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 	case "system/restore-dns":
 		if err := s.backend.RestoreDNS(); err != nil {
 			s.backendError(w, err)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/AxonFlix/KalyxDNS/internal/cache"
 	"github.com/AxonFlix/KalyxDNS/internal/config"
+	"github.com/AxonFlix/KalyxDNS/internal/i18n"
 	"github.com/AxonFlix/KalyxDNS/internal/router"
 )
 
@@ -367,6 +368,34 @@ func (s *Service) applyRuntimeSettings(settings config.Settings) {
 	s.storeSettings(settings)
 }
 
+// EffectiveLanguage returns the language currently used by the tray and native
+// dialogs. The caller must not hold s.mu.
+func (s *Service) EffectiveLanguage() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return i18n.Resolve(s.cfg.Settings.Language)
+}
+
+// SetLanguage updates the persisted language preference. The effective language
+// is resolved from "auto" using the Windows display language.
+func (s *Service) SetLanguage(language string) error {
+	normalized := i18n.NormalizeSetting(language)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.cfg.Settings.Language == normalized {
+		return nil
+	}
+	next := s.cfg.Clone()
+	next.Settings.Language = normalized
+	if err := config.Save(s.cfgPath, next); err != nil {
+		return saveError(err)
+	}
+	s.cfg = next
+	s.storeSettings(next.Settings)
+	s.logger.Printf("Arayüz dili güncellendi: %s", normalized)
+	return nil
+}
+
 // UpdateSettings validates and atomically applies runtime settings. Network
 // fields are stored for the next restart.
 func (s *Service) UpdateSettings(update SettingsUpdate) error {
@@ -489,8 +518,10 @@ func (s *Service) applyAutoDNSLocked(enable bool, startup bool) error {
 	}
 	if enable {
 		rt := s.dnsServer.Runtime()
-		if ok, reason := autoDNSCompatibility(s.isAdmin, rt, s.dataDirFallback, countEnabledServers(s.cfg.Servers)); !ok {
-			s.autoErr = reason
+		if ok, reason := autoDNSCompatibility(i18n.Resolve(s.cfg.Settings.Language), s.isAdmin, rt, s.dataDirFallback, countEnabledServers(s.cfg.Servers)); !ok {
+			// Compatibility reasons are recomputed by State in the active language;
+			// keeping the translated text here would become stale after a language switch.
+			s.autoErr = ""
 			s.clearAutoDesiredLocked()
 			return fmt.Errorf("%s", reason)
 		}

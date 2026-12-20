@@ -43,6 +43,7 @@ type fakeBackend struct {
 	installErr  error
 	elevateErr  error
 	openUIErr   error
+	languageErr error
 }
 
 var _ Backend = (*fakeBackend)(nil)
@@ -122,6 +123,8 @@ func (b *fakeBackend) setError(target string, err error) {
 		b.elevateErr = err
 	case "open-ui":
 		b.openUIErr = err
+	case "language":
+		b.languageErr = err
 	}
 }
 
@@ -286,6 +289,13 @@ func (b *fakeBackend) UpdateSettings(update app.SettingsUpdate) error {
 	return b.settingsErr
 }
 
+func (b *fakeBackend) SetLanguage(language string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.recordLocked("SetLanguage:" + language)
+	return b.languageErr
+}
+
 func (b *fakeBackend) SetAutoDNS(enabled bool) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -448,6 +458,7 @@ func TestHealthStaticAssetsSecurityAndAuth(t *testing.T) {
 		path, contentType, needle string
 	}{
 		{"/assets/app.js", "javascript", "KalyxDNS"},
+		{"/assets/i18n.js", "javascript", "KalyxDNS"},
 		{"/assets/styles.css", "text/css", "#0c0f14"},
 		{"/assets/logo.png", "image/png", ""},
 		{"/favicon.ico", "image/x-icon", ""},
@@ -827,6 +838,26 @@ func TestSettingsAndSystemEndpoints(t *testing.T) {
 		t.Errorf("settings backend error = %d %s", status, body)
 	}
 	backend.setError("settings", nil)
+
+	// language preference
+	status, body, _ = sendJSON(t, client, http.MethodPost, base+"/api/system/language", testAuthToken, map[string]any{"language": "en"})
+	if status != http.StatusOK || !backend.hasCall("SetLanguage:en") {
+		t.Errorf("language = %d %s", status, body)
+	}
+	status, body, _ = sendRaw(t, client, http.MethodPost, base+"/api/system/language", testAuthToken, `{}`)
+	if status != http.StatusBadRequest || !strings.Contains(string(body), "language") {
+		t.Errorf("language missing field = %d %s", status, body)
+	}
+	status, _, _ = send(t, client, http.MethodGet, base+"/api/system/language", testAuthToken, "", "", nil)
+	if status != http.StatusMethodNotAllowed {
+		t.Errorf("GET language = %d, want 405", status)
+	}
+	backend.setError("language", errors.New("dil kaydedilemedi"))
+	status, body, _ = sendJSON(t, client, http.MethodPost, base+"/api/system/language", testAuthToken, map[string]any{"language": "tr"})
+	if status != http.StatusBadRequest || !strings.Contains(string(body), "dil kaydedilemedi") {
+		t.Errorf("language backend error = %d %s", status, body)
+	}
+	backend.setError("language", nil)
 
 	// auto-dns toggle
 	status, body, _ = sendJSON(t, client, http.MethodPost, base+"/api/system/auto-dns", testAuthToken, map[string]any{"enabled": true})

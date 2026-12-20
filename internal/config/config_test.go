@@ -348,6 +348,32 @@ func TestSanitizeDuplicateNamesAndNetwork(t *testing.T) {
 	}
 }
 
+func TestLanguageSettingNormalizes(t *testing.T) {
+	cfg := Defaults()
+	if cfg.Settings.Language != "auto" {
+		t.Fatalf("default language = %q, want auto", cfg.Settings.Language)
+	}
+	cfg.Settings.Language = "TR"
+	if warnings := Sanitize(&cfg); len(warnings) != 0 {
+		t.Errorf("TR produced warnings: %v", warnings)
+	}
+	if cfg.Settings.Language != "tr" {
+		t.Errorf("TR normalized to %q, want tr", cfg.Settings.Language)
+	}
+	cfg.Settings.Language = "de"
+	if warnings := Sanitize(&cfg); len(warnings) == 0 {
+		t.Error("unsupported language produced no warning")
+	}
+	if cfg.Settings.Language != "auto" {
+		t.Errorf("unsupported language normalized to %q, want auto", cfg.Settings.Language)
+	}
+	settings := DefaultSettings()
+	settings.Language = ""
+	if normalized, err := NormalizeSettings(settings); err != nil || normalized.Language != "auto" {
+		t.Errorf("NormalizeSettings(empty language) = %q, %v", normalized.Language, err)
+	}
+}
+
 func TestNormalizeSettingsAndNetworkErrors(t *testing.T) {
 	base := DefaultSettings()
 	if _, err := NormalizeSettings(base); err != nil {

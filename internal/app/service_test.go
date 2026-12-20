@@ -17,6 +17,7 @@ import (
 
 	"github.com/AxonFlix/KalyxDNS/internal/config"
 	"github.com/AxonFlix/KalyxDNS/internal/dnsserver"
+	"github.com/AxonFlix/KalyxDNS/internal/i18n"
 	"github.com/AxonFlix/KalyxDNS/internal/install"
 	"github.com/AxonFlix/KalyxDNS/internal/logstore"
 	"github.com/AxonFlix/KalyxDNS/internal/privacy"
@@ -561,8 +562,8 @@ func TestServiceEndToEndLifecycleOperations(t *testing.T) {
 	if state.AutoDNS.Desired || state.AutoDNS.Active {
 		t.Errorf("auto DNS state changed after failed enable: %+v", state.AutoDNS)
 	}
-	if state.AutoDNS.Error == "" {
-		t.Errorf("auto DNS failure message is empty")
+	if state.AutoDNS.Reason == "" {
+		t.Errorf("auto DNS compatibility reason is empty")
 	}
 	if state.Settings.AutoApplyDNS {
 		t.Errorf("auto DNS preference remained enabled after failure")
@@ -729,6 +730,9 @@ func TestNewFallsBackWhenPrimaryDataDirectoryIsUnusable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
+	svc.mu.Lock()
+	svc.cfg.Settings.Language = "tr"
+	svc.mu.Unlock()
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
@@ -799,6 +803,47 @@ func TestNewFallsBackWhenPrimaryDataDirectoryIsUnusable(t *testing.T) {
 	}
 }
 
+func TestSetLanguagePersistsAndUpdatesRuntime(t *testing.T) {
+	dir := t.TempDir()
+	svc, err := New(Options{DataDir: dir, Logger: log.New(io.Discard, "", 0)})
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		_ = svc.Shutdown(ctx)
+	})
+	if err := svc.SetLanguage("en"); err != nil {
+		t.Fatalf("SetLanguage(en) error = %v", err)
+	}
+	state := svc.State()
+	if state.Settings.Language != "en" || state.Runtime.Language != "en" {
+		t.Errorf("language state = settings %q runtime %q, want en/en", state.Settings.Language, state.Runtime.Language)
+	}
+	saved, _, err := config.Load(config.ConfigPath(dir))
+	if err != nil {
+		t.Fatalf("config.Load() error = %v", err)
+	}
+	if saved.Settings.Language != "en" {
+		t.Errorf("saved language = %q, want en", saved.Settings.Language)
+	}
+	if err := svc.SetLanguage("tr"); err != nil {
+		t.Fatalf("SetLanguage(tr) error = %v", err)
+	}
+	state = svc.State()
+	if state.Settings.Language != "tr" || state.Runtime.Language != "tr" {
+		t.Errorf("language state after tr = settings %q runtime %q", state.Settings.Language, state.Runtime.Language)
+	}
+	if err := svc.SetLanguage("de"); err != nil {
+		t.Fatalf("SetLanguage(de) error = %v", err)
+	}
+	state = svc.State()
+	if state.Settings.Language != "auto" || state.Runtime.Language != i18n.Resolve("auto") {
+		t.Errorf("invalid language normalized to settings %q runtime %q", state.Settings.Language, state.Runtime.Language)
+	}
+}
+
 func TestAutoDNSBlocksRemovingLastEnabledServer(t *testing.T) {
 	newService := func(t *testing.T) (*Service, config.ServerConfig) {
 		t.Helper()
@@ -853,14 +898,17 @@ func TestAutoDNSBlocksRemovingLastEnabledServer(t *testing.T) {
 
 func TestAutoDNSCompatibilityRequiresEnabledUpstream(t *testing.T) {
 	rt := dnsserver.RuntimeInfo{EffectiveAddr: "127.0.0.1:53"}
-	if ok, reason := autoDNSCompatibility(true, rt, false, 0); ok || !strings.Contains(reason, "sunucu") {
+	if ok, reason := autoDNSCompatibility("tr", true, rt, false, 0); ok || !strings.Contains(reason, "sunucu") {
 		t.Errorf("autoDNSCompatibility without servers = %v, %q; want false with server hint", ok, reason)
 	}
-	if ok, reason := autoDNSCompatibility(true, rt, false, 1); !ok || reason != "" {
+	if ok, reason := autoDNSCompatibility("tr", true, rt, false, 1); !ok || reason != "" {
 		t.Errorf("autoDNSCompatibility with one server = %v, %q; want true", ok, reason)
 	}
-	if ok, reason := autoDNSCompatibility(false, rt, false, 0); ok || !strings.Contains(reason, "yönetici") {
+	if ok, reason := autoDNSCompatibility("tr", false, rt, false, 0); ok || !strings.Contains(reason, "yönetici") {
 		t.Errorf("autoDNSCompatibility for non-admin = %v, %q; want false with admin hint", ok, reason)
+	}
+	if ok, reason := autoDNSCompatibility("en", false, rt, false, 0); ok || !strings.Contains(reason, "administrator") {
+		t.Errorf("autoDNSCompatibility English = %v, %q; want false with admin hint", ok, reason)
 	}
 }
 

@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="kalyx-token" content="__KALYX_TOKEN__">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="KalyxDNS yerel DNS proxy ve kontrol paneli">
+  <meta name="description" content="">
   <title>KalyxDNS</title>
   <link rel="icon" href="/favicon.ico" type="image/x-icon">
   <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/i18n.js" defer></script>
   <script src="/assets/app.js" defer></script>
 </head>
 <body>
@@ -21,7 +22,7 @@
 </svg>
 
 <div class="app-shell">
-  <aside class="sidebar" aria-label="KalyxDNS gezinme">
+  <aside class="sidebar" data-i18n-aria-label="nav.sidebarLabel">
     <div class="brand">
       <img class="brand-logo" src="/assets/logo.png" width="34" height="34" alt="KalyxDNS">
       <div class="brand-text">
@@ -30,33 +31,33 @@
       </div>
     </div>
 
-    <nav class="nav" role="tablist" aria-label="Bölümler" aria-orientation="vertical">
+    <nav class="nav" role="tablist" data-i18n-aria-label="nav.sectionsLabel" aria-orientation="vertical">
       <button class="nav-item active" id="nav-status" type="button" role="tab" aria-selected="true" aria-controls="tab-status" data-tab="status" tabindex="0">
         <svg class="icon" aria-hidden="true"><use href="#i-status"></use></svg>
-        <span>Durum</span>
+        <span data-i18n="nav.status"></span>
       </button>
       <button class="nav-item" id="nav-servers" type="button" role="tab" aria-selected="false" aria-controls="tab-servers" data-tab="servers" tabindex="-1">
         <svg class="icon" aria-hidden="true"><use href="#i-servers"></use></svg>
-        <span>Sunucular</span>
+        <span data-i18n="nav.servers"></span>
         <span class="nav-count" id="nav-servers-count" aria-hidden="true"></span>
       </button>
       <button class="nav-item" id="nav-rules" type="button" role="tab" aria-selected="false" aria-controls="tab-rules" data-tab="rules" tabindex="-1">
         <svg class="icon" aria-hidden="true"><use href="#i-rules"></use></svg>
-        <span>Kurallar</span>
+        <span data-i18n="nav.rules"></span>
         <span class="nav-count" id="nav-rules-count" aria-hidden="true"></span>
       </button>
       <button class="nav-item" id="nav-logs" type="button" role="tab" aria-selected="false" aria-controls="tab-logs" data-tab="logs" tabindex="-1">
         <svg class="icon" aria-hidden="true"><use href="#i-logs"></use></svg>
-        <span>Canlı Kayıtlar</span>
+        <span data-i18n="nav.logs"></span>
       </button>
       <button class="nav-item" id="nav-settings" type="button" role="tab" aria-selected="false" aria-controls="tab-settings" data-tab="settings" tabindex="-1">
         <svg class="icon" aria-hidden="true"><use href="#i-settings"></use></svg>
-        <span>Ayarlar</span>
+        <span data-i18n="nav.settings"></span>
       </button>
     </nav>
 
     <div class="sidebar-foot">
-      <span>Yerel DNS proxy</span>
+      <span data-i18n="sidebar.tagline"></span>
       <span>kalyxdns.com</span>
     </div>
   </aside>
@@ -64,17 +65,22 @@
   <div class="main">
     <header class="topbar">
       <div class="page-heading">
-        <h1 id="page-title">Durum</h1>
-        <p id="page-subtitle">DNS hizmeti, yetki ve kurulum durumu</p>
+        <h1 id="page-title" data-i18n="tab.status.title"></h1>
+        <p id="page-subtitle" data-i18n="tab.status.subtitle"></p>
       </div>
       <div class="topbar-actions">
-        <button class="btn" id="btn-refresh" type="button">Yenile</button>
-        <button class="btn" id="btn-flush-cache" type="button">Önbelleği Temizle</button>
+        <div class="lang-switch" role="group" data-i18n-aria-label="topbar.languageLabel">
+          <button class="lang-btn" type="button" data-language="tr" aria-pressed="false" data-i18n-title="lang.turkish">TR</button>
+          <span class="lang-sep" aria-hidden="true">|</span>
+          <button class="lang-btn" type="button" data-language="en" aria-pressed="false" data-i18n-title="lang.english">EN</button>
+        </div>
+        <button class="btn" id="btn-refresh" type="button" data-i18n="topbar.refresh"></button>
+        <button class="btn" id="btn-flush-cache" type="button" data-i18n="topbar.flushCache"></button>
       </div>
     </header>
 
     <main class="content">
-      <noscript>KalyxDNS kontrol paneli için JavaScript gerekli.</noscript>
+      <noscript>KalyxDNS kontrol paneli için JavaScript gerekli. / JavaScript is required for the KalyxDNS control panel.</noscript>
       <div id="banners" class="banners" aria-live="polite"></div>
 
       <!-- ============================== DURUM ============================== -->
@@ -82,54 +88,54 @@
         <div class="status-grid">
           <section class="panel">
             <header class="panel-head">
-              <h2>Hizmet</h2>
-              <span class="badge good">Çalışıyor</span>
+              <h2 data-i18n="status.service"></h2>
+              <span class="badge good" data-i18n="status.running"></span>
             </header>
             <dl class="info-list">
-              <div><dt>DNS dinleyicisi</dt><dd class="mono" id="status-listener">—</dd></div>
-              <div><dt>Yönetici yetkisi</dt><dd id="status-admin">—</dd></div>
-              <div><dt>Sistem DNS</dt><dd><span id="status-dns">—</span><span class="detail" id="status-dns-detail"></span></dd></div>
+              <div><dt data-i18n="status.listener"></dt><dd class="mono" id="status-listener">—</dd></div>
+              <div><dt data-i18n="status.admin"></dt><dd id="status-admin">—</dd></div>
+              <div><dt data-i18n="status.systemDns"></dt><dd><span id="status-dns">—</span><span class="detail" id="status-dns-detail"></span></dd></div>
               <div><dt>Auto-Best</dt><dd><span id="status-best">—</span><span class="detail mono" id="status-best-rtt"></span></dd></div>
-              <div><dt>Bağdaştırıcılar</dt><dd id="status-adapters">—</dd></div>
+              <div><dt data-i18n="status.adapters"></dt><dd id="status-adapters">—</dd></div>
             </dl>
             <div class="panel-actions">
-              <button class="btn" id="status-restore-btn" type="button" data-action="restore-dns">DNS Ayarlarını Geri Yükle</button>
+              <button class="btn" id="status-restore-btn" type="button" data-action="restore-dns" data-i18n="dns.restore"></button>
             </div>
           </section>
 
           <section class="panel">
             <header class="panel-head">
-              <h2>Kurulum ve Başlangıç</h2>
+              <h2 data-i18n="status.installStartup"></h2>
             </header>
             <dl class="info-list">
-              <div><dt>Kurulum</dt><dd id="status-install">—</dd></div>
-              <div><dt>Çalışan dosya</dt><dd class="mono break" id="status-exe">—</dd></div>
-              <div><dt>Otomatik başlangıç</dt><dd><span id="status-startup">—</span><span class="detail mono break" id="status-startup-target"></span></dd></div>
-              <div><dt>Veri dizini</dt><dd class="mono break" id="status-data-dir">—</dd></div>
+              <div><dt data-i18n="status.install"></dt><dd id="status-install">—</dd></div>
+              <div><dt data-i18n="status.exe"></dt><dd class="mono break" id="status-exe">—</dd></div>
+              <div><dt data-i18n="status.startup"></dt><dd><span id="status-startup">—</span><span class="detail mono break" id="status-startup-target"></span></dd></div>
+              <div><dt data-i18n="settings.dataDir"></dt><dd class="mono break" id="status-data-dir">—</dd></div>
             </dl>
             <div class="panel-actions">
-              <button class="btn" id="status-install-btn" type="button" data-action="install" hidden>Program Files'a Kur</button>
+              <button class="btn" id="status-install-btn" type="button" data-action="install" hidden data-i18n="status.installButton"></button>
             </div>
           </section>
 
           <section class="panel panel-wide">
             <div class="metric-strip">
               <div class="metric">
-                <span class="metric-label">Toplam sorgu</span>
+                <span class="metric-label" data-i18n="metric.queries"></span>
                 <span class="metric-value" id="metric-queries">0</span>
               </div>
               <div class="metric">
-                <span class="metric-label">Önbellek isabeti</span>
+                <span class="metric-label" data-i18n="metric.cacheHit"></span>
                 <span class="metric-value" id="metric-cache-hit">—</span>
                 <span class="metric-note" id="metric-cache-note">—</span>
               </div>
               <div class="metric">
-                <span class="metric-label">Sorgu hatası</span>
+                <span class="metric-label" data-i18n="metric.errors"></span>
                 <span class="metric-value" id="metric-errors">0</span>
                 <span class="metric-note" id="metric-errors-note"></span>
               </div>
               <div class="metric">
-                <span class="metric-label">Engellenen</span>
+                <span class="metric-label" data-i18n="metric.blocked"></span>
                 <span class="metric-value" id="metric-blocked">0</span>
               </div>
             </div>
@@ -141,31 +147,31 @@
       <section id="tab-servers" class="tab-panel" role="tabpanel" aria-labelledby="nav-servers" hidden>
         <div class="panel">
           <div class="panel-head">
-            <h2>Sunucular</h2>
+            <h2 data-i18n="nav.servers"></h2>
             <div class="panel-actions">
-              <button class="btn" id="btn-check-all" type="button" data-action="check-all">Şimdi Test Et</button>
-              <button class="btn primary" id="btn-add-server" type="button" data-action="add-server">Sunucu Ekle</button>
+              <button class="btn" id="btn-check-all" type="button" data-action="check-all" data-i18n="servers.testNow"></button>
+              <button class="btn primary" id="btn-add-server" type="button" data-action="add-server" data-i18n="servers.add"></button>
             </div>
           </div>
           <div class="table-wrap">
-            <table class="table" id="server-table" aria-label="Sunucular">
+            <table class="table" id="server-table" data-i18n-aria-label="nav.servers">
               <thead>
                 <tr>
-                  <th scope="col">Sunucu</th>
+                  <th scope="col" data-i18n="common.server"></th>
                   <th scope="col" class="num">RTT</th>
-                  <th scope="col" class="num">Başarı</th>
-                  <th scope="col">Durum</th>
-                  <th scope="col" class="actions-col">İşlemler</th>
+                  <th scope="col" class="num" data-i18n="servers.col.success"></th>
+                  <th scope="col" data-i18n="common.status"></th>
+                  <th scope="col" class="actions-col" data-i18n="common.actions"></th>
                 </tr>
               </thead>
               <tbody id="server-tbody"></tbody>
             </table>
             <div id="server-empty" class="empty-state" hidden>
-              <p id="server-empty-text">Henüz DNS sunucusu eklenmedi. Başlamak için bir DoH, DoT veya UDP sunucusu ekleyin.</p>
-              <button class="btn primary" type="button" data-action="add-server">Sunucu Ekle</button>
+              <p id="server-empty-text" data-i18n="servers.empty"></p>
+              <button class="btn primary" type="button" data-action="add-server" data-i18n="servers.add"></button>
             </div>
           </div>
-          <div class="panel-foot">KalyxDNS hiçbir sunucuyu otomatik eklemez; listeyi siz yönetirsiniz. Aktif: Auto-Best · Yedek: sağlıklı · Çevrimdışı: ardışık hatalar · Pasif: kullanıcı tarafından kapatıldı.</div>
+          <div class="panel-foot" data-i18n="servers.policyNote"></div>
         </div>
       </section>
 
@@ -173,30 +179,30 @@
       <section id="tab-rules" class="tab-panel" role="tabpanel" aria-labelledby="nav-rules" hidden>
         <div class="panel">
           <div class="panel-head">
-            <h2>Kurallar</h2>
+            <h2 data-i18n="nav.rules"></h2>
             <div class="panel-actions">
-              <button class="btn primary" id="btn-add-rule" type="button" data-action="add-rule">Kural Ekle</button>
+              <button class="btn primary" id="btn-add-rule" type="button" data-action="add-rule" data-i18n="rules.addRule"></button>
             </div>
           </div>
           <div class="table-wrap">
-            <table class="table" id="rule-table" aria-label="Kurallar">
+            <table class="table" id="rule-table" data-i18n-aria-label="nav.rules">
               <thead>
                 <tr>
-                  <th scope="col">Sıra</th>
-                  <th scope="col">Kural</th>
-                  <th scope="col">Hedef</th>
-                  <th scope="col">Durum</th>
-                  <th scope="col" class="actions-col">İşlemler</th>
+                  <th scope="col" data-i18n="rules.col.priority"></th>
+                  <th scope="col" data-i18n="rules.col.rule"></th>
+                  <th scope="col" data-i18n="common.target"></th>
+                  <th scope="col" data-i18n="common.status"></th>
+                  <th scope="col" class="actions-col" data-i18n="common.actions"></th>
                 </tr>
               </thead>
               <tbody id="rule-tbody"></tbody>
             </table>
             <div id="rule-empty" class="empty-state" hidden>
-              <p>Henüz kural yok.</p>
-              <button class="btn primary" type="button" data-action="add-rule">Kural Ekle</button>
+              <p data-i18n="rules.empty"></p>
+              <button class="btn primary" type="button" data-action="add-rule" data-i18n="rules.addRule"></button>
             </div>
           </div>
-          <div class="panel-foot">İlk eşleşen kural uygulanır. Değişiklikler önbelleği temizler.</div>
+          <div class="panel-foot" data-i18n="rules.note"></div>
         </div>
       </section>
 
@@ -205,9 +211,9 @@
         <div class="panel">
           <div class="toolbar">
             <div class="toolbar-group">
-              <input id="log-search" class="search-input" type="search" placeholder="Alan adı, tür, sunucu, durum ara" autocomplete="off" spellcheck="false" aria-label="Canlı kayıtlarda ara">
-              <select id="log-outcome" class="select" aria-label="Sonuç filtresi">
-                <option value="all">Tüm sonuçlar</option>
+              <input id="log-search" class="search-input" type="search" data-i18n-placeholder="logs.searchPlaceholder" autocomplete="off" spellcheck="false" data-i18n-aria-label="logs.searchAria">
+              <select id="log-outcome" class="select" data-i18n-aria-label="logs.outcomeAria">
+                <option value="all" data-i18n="logs.allOutcomes"></option>
                 <option value="HIT">HIT</option>
                 <option value="MISS">MISS</option>
                 <option value="STALE">STALE</option>
@@ -217,30 +223,30 @@
               </select>
             </div>
             <div class="toolbar-group toolbar-right">
-              <span class="muted small" id="log-count">0 kayıt</span>
-              <button class="btn" id="btn-clear-logs" type="button" data-action="clear-logs">Logları Temizle</button>
+              <span class="muted small" id="log-count" data-i18n="logs.countInitial"></span>
+              <button class="btn" id="btn-clear-logs" type="button" data-action="clear-logs" data-i18n="logs.clear"></button>
             </div>
           </div>
           <div class="table-wrap">
-            <table class="table" id="log-table" aria-label="Canlı kayıtlar">
+            <table class="table" id="log-table" data-i18n-aria-label="nav.logs">
               <thead>
                 <tr>
-                  <th scope="col">Saat</th>
-                  <th scope="col">Alan Adı</th>
-                  <th scope="col">Tür</th>
-                  <th scope="col">Sunucu</th>
-                  <th scope="col" class="num">Süre</th>
-                  <th scope="col">Önbellek</th>
+                  <th scope="col" data-i18n="logs.col.time"></th>
+                  <th scope="col" data-i18n="logs.col.domain"></th>
+                  <th scope="col" data-i18n="logs.col.type"></th>
+                  <th scope="col" data-i18n="common.server"></th>
+                  <th scope="col" class="num" data-i18n="logs.col.duration"></th>
+                  <th scope="col" data-i18n="logs.col.cache"></th>
                   <th scope="col">RCODE</th>
                 </tr>
               </thead>
               <tbody id="log-tbody"></tbody>
             </table>
             <div id="log-empty" class="empty-state" hidden>
-              <p id="log-empty-text">Henüz sorgu kaydı yok.</p>
+              <p id="log-empty-text" data-i18n="logs.empty"></p>
             </div>
           </div>
-          <div class="panel-foot">Sunucu tarafında son 2.000 kayıt tutulur; arayüz en yeni 1.000 kaydı gösterir.</div>
+          <div class="panel-foot" data-i18n="logs.note"></div>
         </div>
       </section>
 
@@ -248,167 +254,167 @@
       <section id="tab-settings" class="tab-panel" role="tabpanel" aria-labelledby="nav-settings" hidden>
         <form id="settings-form" class="settings-form" autocomplete="off">
           <section class="panel">
-            <header class="panel-head"><h2>Windows Entegrasyonu</h2></header>
+            <header class="panel-head"><h2 data-i18n="settings.windowsTitle"></h2></header>
             <div class="setting-row">
               <div class="setting-copy">
-                <label class="setting-title" for="auto-dns-switch">Sistem DNS'ini otomatik yönlendir</label>
-                <span class="setting-hint" id="auto-dns-hint">Durum okunuyor…</span>
+                <label class="setting-title" for="auto-dns-switch" data-i18n="settings.autoDns"></label>
+                <span class="setting-hint" id="auto-dns-hint" data-i18n="status.loading"></span>
               </div>
               <label class="switch">
-                <input type="checkbox" id="auto-dns-switch" aria-label="Sistem DNS'ini otomatik yönlendir">
+                <input type="checkbox" id="auto-dns-switch" data-i18n-aria-label="settings.autoDns">
                 <span class="switch-track" aria-hidden="true"></span>
               </label>
             </div>
             <div class="setting-row">
               <div class="setting-copy">
-                <label class="setting-title" for="startup-switch">Windows başlangıcında başlat</label>
-                <span class="setting-hint" id="startup-hint">Durum okunuyor…</span>
+                <label class="setting-title" for="startup-switch" data-i18n="settings.startup"></label>
+                <span class="setting-hint" id="startup-hint" data-i18n="status.loading"></span>
               </div>
               <label class="switch">
-                <input type="checkbox" id="startup-switch" aria-label="Windows başlangıcında başlat">
+                <input type="checkbox" id="startup-switch" data-i18n-aria-label="settings.startup">
                 <span class="switch-track" aria-hidden="true"></span>
               </label>
             </div>
             <div class="setting-row">
               <div class="setting-copy">
-                <span class="setting-title">Program Files kurulumu</span>
+                <span class="setting-title" data-i18n="settings.installTitle"></span>
                 <span class="setting-hint" id="settings-install-state">—</span>
               </div>
               <div class="row-actions">
-                <button class="btn" id="settings-install-btn" type="button" data-action="install" hidden>Kur</button>
+                <button class="btn" id="settings-install-btn" type="button" data-action="install" hidden data-i18n="settings.installAction"></button>
               </div>
             </div>
             <div class="setting-row">
               <div class="setting-copy">
-                <span class="setting-title">DNS Ayarlarını Geri Yükle</span>
-                <span class="setting-hint">Bağdaştırıcı DNS'ini önceki değerlerine döndürür.</span>
+                <span class="setting-title" data-i18n="dns.restore"></span>
+                <span class="setting-hint" data-i18n="settings.restoreHint"></span>
               </div>
-              <button class="btn" id="settings-restore-btn" type="button" data-action="restore-dns">Geri Yükle</button>
+              <button class="btn" id="settings-restore-btn" type="button" data-action="restore-dns" data-i18n="common.restore"></button>
             </div>
-            <div class="panel-foot">Otomatik DNS açıldığında, sistem DNS'inin her oturum açılışında yeniden uygulanması için Windows başlangıç görevi (gizli, arayüz açılmadan) otomatik etkinleştirilir.</div>
+            <div class="panel-foot" data-i18n="settings.autoDnsNote"></div>
           </section>
 
           <section class="panel">
-            <header class="panel-head"><h2>Çözümleme ve Önbellek</h2></header>
+            <header class="panel-head"><h2 data-i18n="settings.resolutionTitle"></h2></header>
             <div class="setting-row">
-              <label class="setting-title" for="set-filter-aaaa">AAAA kayıtlarını filtrele</label>
+              <label class="setting-title" for="set-filter-aaaa" data-i18n="settings.filterAaaa"></label>
               <label class="switch">
-                <input type="checkbox" id="set-filter-aaaa" aria-label="AAAA kayıtlarını filtrele">
+                <input type="checkbox" id="set-filter-aaaa" data-i18n-aria-label="settings.filterAaaa">
                 <span class="switch-track" aria-hidden="true"></span>
               </label>
             </div>
             <div class="setting-row">
-              <label class="setting-title" for="set-serve-stale">Serve-Stale (RFC 8767)</label>
+              <label class="setting-title" for="set-serve-stale" data-i18n="settings.serveStale"></label>
               <label class="switch">
-                <input type="checkbox" id="set-serve-stale" aria-label="Serve-Stale">
+                <input type="checkbox" id="set-serve-stale" data-i18n-aria-label="settings.serveStale">
                 <span class="switch-track" aria-hidden="true"></span>
               </label>
             </div>
             <div class="field-grid">
               <label class="field" for="set-min-ttl">
-                <span class="field-label">Minimum TTL</span>
-                <span class="input-wrap"><input id="set-min-ttl" type="number" min="0" max="86400" step="1" required inputmode="numeric"><span class="unit">sn</span></span>
+                <span class="field-label" data-i18n="settings.minTtl"></span>
+                <span class="input-wrap"><input id="set-min-ttl" type="number" min="0" max="86400" step="1" required inputmode="numeric"><span class="unit" data-i18n="settings.unit.seconds"></span></span>
               </label>
               <label class="field" for="set-max-ttl">
-                <span class="field-label">Maksimum TTL</span>
-                <span class="input-wrap"><input id="set-max-ttl" type="number" min="1" max="604800" step="1" required inputmode="numeric"><span class="unit">sn</span></span>
+                <span class="field-label" data-i18n="settings.maxTtl"></span>
+                <span class="input-wrap"><input id="set-max-ttl" type="number" min="1" max="604800" step="1" required inputmode="numeric"><span class="unit" data-i18n="settings.unit.seconds"></span></span>
               </label>
               <label class="field" for="set-stale-ttl">
-                <span class="field-label">Bayat kayıt ömrü</span>
-                <span class="input-wrap"><input id="set-stale-ttl" type="number" min="60" max="604800" step="1" required inputmode="numeric"><span class="unit">sn</span></span>
+                <span class="field-label" data-i18n="settings.staleTtl"></span>
+                <span class="input-wrap"><input id="set-stale-ttl" type="number" min="60" max="604800" step="1" required inputmode="numeric"><span class="unit" data-i18n="settings.unit.seconds"></span></span>
               </label>
               <label class="field" for="set-cache-size">
-                <span class="field-label">Önbellek boyutu</span>
-                <span class="input-wrap"><input id="set-cache-size" type="number" min="100" max="200000" step="100" required inputmode="numeric"><span class="unit">kayıt</span></span>
+                <span class="field-label" data-i18n="settings.cacheSize"></span>
+                <span class="input-wrap"><input id="set-cache-size" type="number" min="100" max="200000" step="100" required inputmode="numeric"><span class="unit" data-i18n="settings.unit.records"></span></span>
               </label>
             </div>
           </section>
 
           <section class="panel">
-            <header class="panel-head"><h2>Performans</h2></header>
+            <header class="panel-head"><h2 data-i18n="settings.performanceTitle"></h2></header>
             <div class="field-grid field-grid-3">
               <label class="field" for="set-rtt-interval">
-                <span class="field-label">RTT kontrol sıklığı</span>
-                <span class="input-wrap"><input id="set-rtt-interval" type="number" min="3" max="3600" step="1" required inputmode="numeric"><span class="unit">sn</span></span>
+                <span class="field-label" data-i18n="settings.rttInterval"></span>
+                <span class="input-wrap"><input id="set-rtt-interval" type="number" min="3" max="3600" step="1" required inputmode="numeric"><span class="unit" data-i18n="settings.unit.seconds"></span></span>
               </label>
               <label class="field" for="set-hedge-ms">
-                <span class="field-label">Hedge eşiği</span>
+                <span class="field-label" data-i18n="settings.hedge"></span>
                 <span class="input-wrap"><input id="set-hedge-ms" type="number" min="50" max="5000" step="10" required inputmode="numeric"><span class="unit">ms</span></span>
               </label>
               <label class="field" for="set-query-timeout">
-                <span class="field-label">Sorgu zaman aşımı</span>
+                <span class="field-label" data-i18n="settings.queryTimeout"></span>
                 <span class="input-wrap"><input id="set-query-timeout" type="number" min="500" max="15000" step="100" required inputmode="numeric"><span class="unit">ms</span></span>
               </label>
             </div>
           </section>
 
           <section class="panel">
-            <header class="panel-head"><h2>Ağ</h2></header>
+            <header class="panel-head"><h2 data-i18n="settings.networkTitle"></h2></header>
             <div class="field-grid">
               <label class="field" for="set-listen-addr">
-                <span class="field-label">Birincil DNS adresi</span>
+                <span class="field-label" data-i18n="settings.listenAddr"></span>
                 <input id="set-listen-addr" type="text" required spellcheck="false" autocomplete="off" placeholder="127.0.0.1:53">
               </label>
               <label class="field" for="set-fallback-addr">
-                <span class="field-label">Yedek DNS adresi</span>
+                <span class="field-label" data-i18n="settings.fallbackAddr"></span>
                 <input id="set-fallback-addr" type="text" required spellcheck="false" autocomplete="off" placeholder="127.0.0.1:5353">
               </label>
               <label class="field" for="set-api-port">
-                <span class="field-label">Arayüz portu</span>
+                <span class="field-label" data-i18n="settings.apiPort"></span>
                 <input id="set-api-port" type="number" min="1024" max="65535" step="1" required inputmode="numeric">
               </label>
               <div class="field">
-                <span class="field-label">IPv6 dinleyicisi</span>
+                <span class="field-label" data-i18n="settings.ipv6"></span>
                 <label class="switch">
-                  <input type="checkbox" id="set-listen-ipv6" aria-label="IPv6 dinleyicisini etkinleştir">
+                  <input type="checkbox" id="set-listen-ipv6" data-i18n-aria-label="settings.ipv6Aria">
                   <span class="switch-track" aria-hidden="true"></span>
                 </label>
               </div>
             </div>
-            <div class="notice" id="network-pending-note" hidden>Ağ ayarları değişti. Yeni adresler için KalyxDNS'i yeniden başlatın.</div>
+            <div class="notice" id="network-pending-note" hidden data-i18n="settings.networkPending"></div>
           </section>
 
           <section class="panel">
-            <header class="panel-head"><h2>Güvenlik ve Tanılama</h2></header>
+            <header class="panel-head"><h2 data-i18n="settings.securityTitle"></h2></header>
             <dl class="info-list">
-              <div><dt>Yönetici yetkisi</dt><dd id="diag-admin">—</dd></div>
-              <div><dt>Dinleyici</dt><dd class="mono" id="diag-listener">—</dd></div>
-              <div><dt>53 portu</dt><dd id="diag-port">—</dd></div>
-              <div><dt>Sistem DNS</dt><dd id="diag-system-dns">—</dd></div>
-              <div><dt>Durum dosyası</dt><dd class="mono break" id="diag-statefile">—</dd></div>
+              <div><dt data-i18n="status.admin"></dt><dd id="diag-admin">—</dd></div>
+              <div><dt data-i18n="settings.diag.listener"></dt><dd class="mono" id="diag-listener">—</dd></div>
+              <div><dt data-i18n="settings.diag.port"></dt><dd id="diag-port">—</dd></div>
+              <div><dt data-i18n="status.systemDns"></dt><dd id="diag-system-dns">—</dd></div>
+              <div><dt data-i18n="settings.diag.stateFile"></dt><dd class="mono break" id="diag-statefile">—</dd></div>
             </dl>
             <div class="data-dir-details" id="data-dir-fallback-details" hidden>
-              <p class="data-dir-details-title">Veri dizini erişilemedi</p>
+              <p class="data-dir-details-title" data-i18n="settings.dataDirUnavailable"></p>
               <p class="field-hint" id="data-dir-reason"></p>
               <ul class="attempt-list" id="data-dir-attempts" hidden></ul>
-              <p class="field-hint">Olası nedenler: klasör izinleri/sahipliği, kilitli veya salt okunur kalıntı, güvenlik yazılımı engeli ya da kısıtlı kullanıcı token'ı. Birincil dizin düzelene kadar uygulama alternatif dizini kullanır.</p>
+              <p class="field-hint" data-i18n="settings.dataDirCauses"></p>
             </div>
             <div class="diagnostic-notes">
-              <p>Veri dizini oluşturulamazsa KalyxDNS önce aynı üst dizinde <code>KalyxDNS-fallback</code> adlı kalıcı alternatifi, o da kullanılamazsa <code>%TEMP%</code> altında geçici bir dizin dener. Bu modda ayarlar kalıcı olmayabilir ve sistem DNS yönlendirmesi devre dışıdır; denenen konumlar yukarıda adım adım gösterilir.</p>
-              <p>53 portu kullanılamazsa KalyxDNS önce <code>127.0.0.1:5353</code> yedeğine geçer. Yedek adres de kullanılamıyorsa (ör. Windows mDNS) geçici bir loopback portu seçilir; sistem DNS yönlendirmesi bu modlarda kullanılamaz. Port sahibi günlükte gösterilir.</p>
-              <p>Beklenmedik kapanmada ağ ayarları sonraki açılışta <code>kalyxdns.state.json</code> üzerinden geri yüklenir. Manuel geri yükleme için <strong>DNS Ayarlarını Geri Yükle</strong> kullanılabilir.</p>
-              <p>KalyxDNS imzasız bir uygulamadır. SmartScreen/Defender uyarısı gösterirse kaynağı ve SHA-256 özetini doğrulayın; uygulama yalnızca yapılandırılan upstream sunucularına ve <code>127.0.0.1</code> API'sine bağlanır.</p>
+              <p data-i18n-html="settings.diagnostics.note1"></p>
+              <p data-i18n-html="settings.diagnostics.note2"></p>
+              <p data-i18n-html="settings.diagnostics.note3"></p>
+              <p data-i18n-html="settings.diagnostics.note4"></p>
             </div>
           </section>
 
           <section class="panel">
-            <header class="panel-head"><h2>Uygulama</h2></header>
+            <header class="panel-head"><h2 data-i18n="settings.appTitle"></h2></header>
             <dl class="info-list">
-              <div><dt>Sürüm</dt><dd class="mono" id="info-version">—</dd></div>
-              <div><dt>Kontrol paneli</dt><dd class="mono" id="info-ui-url">—</dd></div>
-              <div><dt>Veri dizini</dt><dd class="mono break" id="info-data-dir">—</dd></div>
-              <div><dt>Günlük dosyası</dt><dd class="mono break" id="info-log-path">—</dd></div>
-              <div><dt>Çalışan dosya</dt><dd class="mono break" id="info-exe">—</dd></div>
-              <div><dt>Kurulu dosya</dt><dd class="mono break" id="info-installed-exe">—</dd></div>
+              <div><dt data-i18n="settings.version"></dt><dd class="mono" id="info-version">—</dd></div>
+              <div><dt data-i18n="settings.ui"></dt><dd class="mono" id="info-ui-url">—</dd></div>
+              <div><dt data-i18n="settings.dataDir"></dt><dd class="mono break" id="info-data-dir">—</dd></div>
+              <div><dt data-i18n="settings.logFile"></dt><dd class="mono break" id="info-log-path">—</dd></div>
+              <div><dt data-i18n="status.exe"></dt><dd class="mono break" id="info-exe">—</dd></div>
+              <div><dt data-i18n="settings.installedExe"></dt><dd class="mono break" id="info-installed-exe">—</dd></div>
             </dl>
           </section>
 
           <div id="settings-error" class="form-error" role="alert" hidden></div>
           <div class="save-bar">
-            <div class="save-state" id="settings-save-state">Tüm değişiklikler kaydedildi</div>
+            <div class="save-state" id="settings-save-state" data-i18n="settings.savedAll"></div>
             <div class="save-actions">
-              <button class="btn" id="btn-settings-reset" type="button">Sıfırla</button>
-              <button class="btn primary" id="btn-settings-save" type="submit">Kaydet</button>
+              <button class="btn" id="btn-settings-reset" type="button" data-i18n="settings.reset"></button>
+              <button class="btn primary" id="btn-settings-save" type="submit" data-i18n="common.save"></button>
             </div>
           </div>
         </form>
@@ -421,8 +427,8 @@
   <div class="modal-backdrop" data-modal-close></div>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-head">
-      <h2 id="modal-title">Başlık</h2>
-      <button class="text-btn" type="button" data-modal-close aria-label="Kapat">Kapat</button>
+      <h2 id="modal-title" data-i18n="modal.titleFallback"></h2>
+      <button class="text-btn" type="button" data-modal-close data-i18n-aria-label="common.close" data-i18n="common.close"></button>
     </div>
     <div class="modal-content" id="modal-content"></div>
   </div>

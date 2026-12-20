@@ -206,6 +206,29 @@ code {
   color: var(--accent-strong);
 }
 
+.site-nav .lang-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  line-height: 1;
+}
+
+.site-nav .lang-switch:hover {
+  border-color: #465466;
+  background: var(--panel-raised);
+  color: var(--text);
+  text-decoration: none;
+}
+
 .hero {
   padding: clamp(64px, 8vw, 104px) 0 clamp(68px, 8vw, 96px);
 }
@@ -904,6 +927,10 @@ code {
 @media (max-width: 420px) {
   .site-nav {
     gap: 0;
+  }
+
+  .site-nav .lang-switch {
+    margin-right: 10px;
   }
 
   .site-nav .nav-download {

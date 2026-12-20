@@ -5,20 +5,22 @@
   const TOKEN_META = document.querySelector('meta[name="kalyx-token"]');
   const TOKEN = TOKEN_META ? TOKEN_META.content : '';
   const MAX_LOGS = 1000;
+  const I18N = window.KalyxI18n;
+  const t = I18N.t;
 
   const TAB_META = {
-    status: { title: 'Durum', subtitle: 'DNS hizmeti, yetki ve kurulum durumu' },
-    servers: { title: 'Sunucular', subtitle: 'DoH, DoT ve UDP upstream havuzu' },
-    rules: { title: 'Kurallar', subtitle: 'Öncelik sırasına göre alan adı kuralları' },
-    logs: { title: 'Canlı Kayıtlar', subtitle: 'Son DNS sorguları' },
-    settings: { title: 'Ayarlar', subtitle: 'Çözümleme, ağ ve Windows entegrasyonu' }
+    status: { titleKey: 'tab.status.title', subtitleKey: 'tab.status.subtitle' },
+    servers: { titleKey: 'tab.servers.title', subtitleKey: 'tab.servers.subtitle' },
+    rules: { titleKey: 'tab.rules.title', subtitleKey: 'tab.rules.subtitle' },
+    logs: { titleKey: 'tab.logs.title', subtitleKey: 'tab.logs.subtitle' },
+    settings: { titleKey: 'tab.settings.title', subtitleKey: 'tab.settings.subtitle' }
   };
 
   const ROLE_META = {
-    active: { label: 'Aktif', cls: 'good' },
-    standby: { label: 'Yedek', cls: 'info' },
-    offline: { label: 'Çevrimdışı', cls: 'bad' },
-    disabled: { label: 'Pasif', cls: '' }
+    active: { labelKey: 'role.active', cls: 'good' },
+    standby: { labelKey: 'role.standby', cls: 'info' },
+    offline: { labelKey: 'role.offline', cls: 'bad' },
+    disabled: { labelKey: 'role.disabled', cls: '' }
   };
 
   const OUTCOME_CLASS = {
@@ -39,15 +41,15 @@
   const PROTOCOL_HINTS = {
     doh: {
       placeholder: 'https://dns.example.com/dns-query',
-      hint: 'HTTPS URL ve yol girin. Alan adı kullanan sunucular için bootstrap IP gerekir.'
+      hintKey: 'server.hint.doh'
     },
     dot: {
       placeholder: 'dns.example.com:853',
-      hint: 'host:port biçiminde girin; varsayılan port 853. Alan adı için bootstrap IP gerekir.'
+      hintKey: 'server.hint.dot'
     },
     udp: {
       placeholder: '1.1.1.1:53',
-      hint: 'host:port biçiminde girin; varsayılan port 53. Alan adı kullanıyorsanız bootstrap IP girin.'
+      hintKey: 'server.hint.udp'
     }
   };
 
@@ -72,6 +74,7 @@
     startupBusy: false,
     installBusy: false,
     elevateBusy: false,
+    languageBusy: false,
     restarting: false,
     reloadScheduled: false,
     checkBusy: false,
@@ -87,15 +90,24 @@
     }
   };
 
-  const nf0 = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
-  const nf1 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const nf2 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const clockFmt = new Intl.DateTimeFormat('tr-TR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false
-  });
+  let nf0;
+  let nf1;
+  let nf2;
+  let clockFmt;
+
+  function setupFormatters() {
+    const locale = I18N.getLang() === 'tr' ? 'tr-TR' : 'en-US';
+    nf0 = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+    nf1 = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    nf2 = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    clockFmt = new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
+  }
+  setupFormatters();
 
   function $(id) {
     return document.getElementById(id);
@@ -181,7 +193,9 @@
   }
 
   function roleMeta(role) {
-    return ROLE_META[role] || { label: '—', cls: '' };
+    const meta = ROLE_META[role];
+    if (!meta) return { label: '—', cls: '' };
+    return { label: t(meta.labelKey), cls: meta.cls };
   }
 
   function outcomeClass(outcome) {
@@ -206,47 +220,111 @@
 
   function patternKind(pattern) {
     const value = String(pattern || '');
-    if (value === '*') return 'Tüm alan adları';
-    if (value.indexOf('*.') === 0) return 'Alt alan adları + kök';
-    if (value.indexOf('*') >= 0) return 'Joker desen';
-    return 'Tam eşleşme';
+    if (value === '*') return t('rules.pattern.all');
+    if (value.indexOf('*.') === 0) return t('rules.pattern.subdomains');
+    if (value.indexOf('*') >= 0) return t('rules.pattern.wildcard');
+    return t('rules.pattern.exact');
   }
 
   function listenerLabel(runtime) {
     const address = runtime.effective_dns_addr || '—';
-    return address + (runtime.fallback_used ? ' (yedek port)' : '') + (runtime.ipv6_bound ? ' · IPv6' : '');
+    return address + (runtime.fallback_used ? t('listener.fallbackSuffix') : '') + (runtime.ipv6_bound ? ' · IPv6' : '');
   }
 
   function installDescription(runtime) {
-    if (runtime.running_installed) return "Program Files'ta çalışıyor";
-    if (runtime.installed) return "Program Files'ta kurulu; bu oturum kaynak kopyadan çalışıyor";
-    return 'Kurulmadı';
+    if (runtime.running_installed) return t('install.runningInstalled');
+    if (runtime.installed) return t('install.installedSource');
+    return t('install.notInstalled');
   }
 
   function startupHint(startup, auto) {
     if (startup.error) return startup.error;
     if (!startup.can_manage) {
       return startup.configured
-        ? 'Task Scheduler · yönetici izni gerekir'
-        : 'Kapalı · açmak için yönetici izni gerekir';
+        ? t('startup.hint.noManageConfigured')
+        : t('startup.hint.noManageOff');
     }
-    if (!startup.configured) return 'Kapalı';
-    let hint = 'Task Scheduler · oturum açılışında, gizli';
-    if (auto && (auto.desired || auto.active)) hint += ' · otomatik DNS için etkin';
+    if (!startup.configured) return t('startup.hint.off');
+    let hint = t('startup.hint.configured');
+    if (auto && (auto.desired || auto.active)) hint += t('startup.hint.auto');
     return hint;
   }
 
   function autoDNSHint(auto) {
     if (auto.error) return auto.error;
-    if (!auto.compatible) return auto.reason || 'Sistem DNS yönlendirmesi yönetici izni gerektirir';
+    if (!auto.compatible) return auto.reason || t('dns.adminRequired');
     if (auto.active) {
       const adapters = Array.isArray(auto.adapter_names) && auto.adapter_names.length
-        ? ' · ' + auto.adapter_names.join(', ')
+        ? t('dns.adaptersSuffix', { adapters: auto.adapter_names.join(', ') })
         : '';
-      return 'Yönlendirildi' + adapters;
+      return t('dns.redirected') + adapters;
     }
-    if (auto.desired) return 'Bekliyor';
-    return 'Kapalı';
+    if (auto.desired) return t('dns.pending');
+    return t('dns.off');
+  }
+
+  function updateLanguageSwitch() {
+    document.querySelectorAll('[data-language]').forEach(function (button) {
+      const active = button.dataset.language === I18N.getLang();
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function applyLanguage(language, rerender) {
+    const target = I18N.normalize(language);
+    if (!target) return false;
+    const changed = target !== I18N.getLang();
+    I18N.setLang(target);
+    setupFormatters();
+    updateLanguageSwitch();
+    const meta = TAB_META[ui.activeTab];
+    if (meta) {
+      setText('page-title', t(meta.titleKey));
+      setText('page-subtitle', t(meta.subtitleKey));
+    }
+    if (rerender && changed) {
+      if (ui.data) {
+        renderState();
+        renderLogs();
+      } else {
+        renderBanners();
+      }
+      updateLanguageSwitch();
+    }
+    return changed;
+  }
+
+  function syncLanguageFromState(data) {
+    if (ui.languageBusy || !data || !data.runtime) return false;
+    const target = I18N.normalize(data.runtime.language);
+    if (!target) return false;
+    if (target === I18N.getLang()) return false;
+    applyLanguage(target, false);
+    I18N.savePreference(target);
+    return true;
+  }
+
+  async function handleLanguageSelection(language) {
+    if (ui.languageBusy) return;
+    const target = I18N.normalize(language);
+    if (!target || target === I18N.getLang()) return;
+    const previous = I18N.getLang();
+    ui.languageBusy = true;
+    applyLanguage(target, true);
+    try {
+      await api('/api/system/language', { method: 'POST', body: { language: target } });
+      I18N.savePreference(target);
+      if (ui.data && ui.data.runtime) ui.data.runtime.language = target;
+      if (ui.stateBusy) ui.stateAppliedSeq = ui.stateSeq + 1;
+    } catch (error) {
+      applyLanguage(previous, true);
+      if (error.network || error.status === 401) noteConnectionError(error);
+      toast(t('settings.languageFailed'), 'error');
+    } finally {
+      ui.languageBusy = false;
+      await refreshState();
+    }
   }
 
   async function api(path, options) {
@@ -267,7 +345,7 @@
     try {
       response = await fetch(path, fetchOpts);
     } catch (error) {
-      const err = new Error('KalyxDNS servisine ulaşılamıyor.');
+      const err = new Error(t('api.networkError'));
       err.network = true;
       throw err;
     }
@@ -283,8 +361,8 @@
     if (!response.ok) {
       let message = payload && (payload.error || payload.message)
         ? (payload.error || payload.message)
-        : 'İstek başarısız (HTTP ' + response.status + ').';
-      if (response.status === 401) message = 'Oturum yenilendi; sayfayı yenileyin.';
+        : t('api.requestFailed', { status: response.status });
+      if (response.status === 401) message = t('api.sessionRenewed');
       const err = new Error(message);
       err.status = response.status;
       throw err;
@@ -314,8 +392,8 @@
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'text-btn';
-    close.textContent = 'Kapat';
-    close.setAttribute('aria-label', 'Bildirimi kapat');
+    close.textContent = t('common.close');
+    close.setAttribute('aria-label', t('toast.closeAria'));
     close.addEventListener('click', function () {
       dismissToast(el);
     });
@@ -395,7 +473,7 @@
     if (submit) {
       submit.disabled = true;
       submit.dataset.label = submit.textContent;
-      submit.textContent = 'Kaydediliyor…';
+      submit.textContent = t('common.saving');
     }
   }
 
@@ -418,11 +496,11 @@
       }
       const html = '<p class="modal-body-text">' + esc(options.message || '') + '</p>' +
         '<div class="modal-actions">' +
-        '<button class="btn" type="button" data-confirm="cancel">Vazgeç</button>' +
-        '<button class="btn primary" type="button" data-confirm="ok">' + esc(options.confirmLabel || 'Onayla') + '</button>' +
+        '<button class="btn" type="button" data-confirm="cancel">' + esc(t('common.cancel')) + '</button>' +
+        '<button class="btn primary" type="button" data-confirm="ok">' + esc(options.confirmLabel || t('common.confirm')) + '</button>' +
         '</div>';
       openModal({
-        title: options.title || 'Onay',
+        title: options.title || t('common.confirmTitle'),
         html: html,
         onClose: function () { finish(false); },
         onMount: function (content) {
@@ -450,8 +528,8 @@
     const tab = validTab(name) ? name : 'status';
     ui.activeTab = tab;
     const meta = TAB_META[tab];
-    setText('page-title', meta.title);
-    setText('page-subtitle', meta.subtitle);
+    setText('page-title', t(meta.titleKey));
+    setText('page-subtitle', t(meta.subtitleKey));
     document.querySelectorAll('.nav-item').forEach(function (button) {
       const active = button.dataset.tab === tab;
       button.classList.toggle('active', active);
@@ -514,21 +592,21 @@
   function noteConnectionError(error) {
     if (!error) return;
     if (error.status === 401) {
-      setConnectionLost(true, 'Oturum yenilendi; sayfayı yenileyin.');
+      setConnectionLost(true, t('api.sessionRenewed'));
       if (ui.restarting) scheduleReload();
       return;
     }
     if (error.network) {
-      setConnectionLost(true, 'KalyxDNS servisine ulaşılamıyor. Uygulama yeniden başlatılıyor olabilir.');
+      setConnectionLost(true, t('connection.restarting'));
       return;
     }
-    setConnectionLost(true, error.message || 'KalyxDNS servisine ulaşılamıyor.');
+    setConnectionLost(true, error.message || t('api.networkError'));
   }
 
   function failAction(error) {
     if (!error) return;
     if (error.network || error.status === 401) noteConnectionError(error);
-    toast(error.message || 'İşlem başarısız oldu.', 'error');
+    toast(error.message || t('error.actionFailed'), 'error');
   }
 
   function setConnectionLost(lost, message) {
@@ -549,9 +627,11 @@
       if (seq < ui.stateAppliedSeq) return;
       ui.stateAppliedSeq = seq;
       ui.data = data;
+      const languageChanged = syncLanguageFromState(data);
       ui.connectionLost = false;
       ui.connectionMessage = '';
       renderState();
+      if (languageChanged) renderLogs();
     } catch (error) {
       noteConnectionError(error);
     } finally {
@@ -614,14 +694,14 @@
     }
 
     if (ui.restarting) {
-      add('info', 'Yeniden başlatılıyor', 'Yönetici oturumu başlatılıyor. Yeni oturum hazır olduğunda bu sayfa yenilenecek.');
+      add('info', t('banner.restarting.title'), t('banner.restarting.message'));
       root.innerHTML = html;
       return;
     }
 
     if (ui.connectionLost) {
-      add('error', 'Bağlantı sorunu', ui.connectionMessage || 'KalyxDNS servisine ulaşılamıyor.',
-        '<button class="btn sm" type="button" data-action="reload-page">Sayfayı Yenile</button>');
+      add('error', t('banner.connection.title'), ui.connectionMessage || t('api.networkError'),
+        '<button class="btn sm" type="button" data-action="reload-page">' + esc(t('banner.reload')) + '</button>');
       root.innerHTML = html;
       return;
     }
@@ -637,51 +717,50 @@
     const servers = Array.isArray(data.servers) ? data.servers : [];
 
     if (runtime.data_dir_fallback) {
-      let message = 'Birincil veri dizini (' + (runtime.data_dir_primary || '—') + ') kullanılamadı. ';
-      message += (runtime.data_dir_temporary ? 'Geçici' : 'Alternatif') +
-        ' veri dizini kullanılıyor: ' + (runtime.data_dir || '—') + '. ';
-      if (runtime.data_dir_temporary) message += 'Ayarlar kalıcı olmayabilir. ';
-      message += 'Sistem DNS yönlendirmesi bu modda devre dışıdır. Dizin izinlerini kontrol edin veya yönetici olarak yeniden başlatmayı deneyin.';
-      add('warning', 'Veri dizini erişilemedi', message,
-        '<button class="btn sm" type="button" data-tab-link="settings">Tanılamayı Aç</button>');
+      let message = t('banner.dataDir.primaryUnavailable', { dir: runtime.data_dir_primary || '—' }) + ' ';
+      message += runtime.data_dir_temporary
+        ? t('banner.dataDir.usingTemporary', { dir: runtime.data_dir || '—' })
+        : t('banner.dataDir.usingAlternative', { dir: runtime.data_dir || '—' });
+      message += ' ';
+      if (runtime.data_dir_temporary) message += t('banner.dataDir.notPersistent') + ' ';
+      message += t('banner.dataDir.disabled');
+      add('warning', t('banner.dataDir.title'), message,
+        '<button class="btn sm" type="button" data-tab-link="settings">' + esc(t('banner.dataDir.openDiagnostics')) + '</button>');
     }
 
     if (runtime.fallback_used) {
       const parts = [];
-      if (runtime.fallback_reason) {
+      if (runtime.fallback_reason && I18N.getLang() === 'tr') {
         const reason = String(runtime.fallback_reason).trim();
         parts.push(/[.!?]$/.test(reason) ? reason : reason + '.');
       } else {
-        parts.push('Birincil DNS adresi kullanılamadı.');
+        parts.push(t('banner.fallback.primaryUnavailable'));
       }
-      if (runtime.fallback_owner) parts.push('Port sahibi: ' + runtime.fallback_owner + '.');
-      parts.push('DNS ' + (runtime.effective_dns_addr || '—') + ' üzerinden çalışıyor; sistem DNS yönlendirmesi bu modda kullanılamaz.');
-      add('warning', 'Yedek port etkin', parts.join(' '));
+      if (runtime.fallback_owner) parts.push(t('banner.fallback.owner', { owner: runtime.fallback_owner }));
+      parts.push(t('banner.fallback.message', { addr: runtime.effective_dns_addr || '—' }));
+      add('warning', t('banner.fallback.title'), parts.join(' '));
     }
 
     if (!runtime.is_admin) {
-      add('warning', 'Sistem DNS yönlendirmesi yönetici izni gerektirir.',
-        "53 portu ve ağ bağdaştırıcısı ayarları için KalyxDNS'i yönetici olarak yeniden başlatın.",
+      add('warning', t('banner.admin.title'), t('banner.admin.message'),
         '<button class="btn sm" type="button" data-action="elevate"' + (ui.elevateBusy ? ' disabled' : '') + '>' +
-        (ui.elevateBusy ? 'İzin isteniyor…' : 'Yönetici Olarak Yeniden Başlat') + '</button>');
+        esc(ui.elevateBusy ? t('banner.admin.elevating') : t('banner.admin.elevate')) + '</button>');
     }
 
     if (auto.error) {
-      add('error', 'Sistem DNS hatası', auto.error,
-        '<button class="btn sm" type="button" data-action="restore-dns"' + (ui.restoreBusy ? ' disabled' : '') + '>DNS Ayarlarını Geri Yükle</button>');
+      add('error', t('banner.autoError.title'), auto.error,
+        '<button class="btn sm" type="button" data-action="restore-dns"' + (ui.restoreBusy ? ' disabled' : '') + '>' + esc(t('dns.restore')) + '</button>');
     }
 
     if (startup.error) {
-      add('warning', 'Başlangıç ayarı', startup.error);
+      add('warning', t('banner.startup.title'), startup.error);
     }
 
     if (data.initialized && !servers.some(function (server) { return server.enabled; })) {
       const noServers = servers.length === 0;
-      add('warning', noServers ? 'DNS sunucusu eklenmedi' : 'Etkin upstream yok',
-        noServers
-          ? 'Henüz sunucu eklenmedi. KalyxDNS hiçbir sunucuyu otomatik eklemez; bir DoH, DoT veya UDP sunucusu ekleyin.'
-          : 'Tüm sunucular pasif olduğunda DNS sorguları SERVFAIL döner.',
-        '<button class="btn sm" type="button" data-tab-link="servers">Sunucuları Aç</button>');
+      add('warning', noServers ? t('banner.noServers.title') : t('banner.noEnabledServers.title'),
+        noServers ? t('banner.noServers.message') : t('banner.noEnabledServers.message'),
+        '<button class="btn sm" type="button" data-tab-link="servers">' + esc(t('banner.openServers')) + '</button>');
     }
 
     root.innerHTML = html;
@@ -721,9 +800,11 @@
       }
       button.hidden = false;
       button.disabled = ui.installBusy || !admin;
-      button.textContent = ui.installBusy ? 'Kuruluyor…' : (installed ? 'Kurulumu Güncelle' : "Program Files'a Kur");
+      button.textContent = ui.installBusy
+        ? t('settings.installButtonInstalling')
+        : (installed ? t('settings.installButtonUpdate') : t('status.installButton'));
       if (!admin) {
-        button.title = 'Yönetici izni gerekir';
+        button.title = t('settings.adminRequired');
       } else {
         button.removeAttribute('title');
       }
@@ -747,27 +828,27 @@
     const serverList = Array.isArray(data.servers) ? data.servers : [];
 
     setText('status-listener', listenerLabel(runtime));
-    setText('status-admin', runtime.is_admin ? 'Yönetici' : 'Standart kullanıcı');
+    setText('status-admin', runtime.is_admin ? t('common.admin') : t('common.standardUser'));
 
-    setText('status-dns', auto.active ? 'Yönlendirildi' : (auto.desired ? 'Bekliyor' : 'Kapalı'));
+    setText('status-dns', auto.active ? t('dns.redirected') : (auto.desired ? t('dns.pending') : t('dns.off')));
     let dnsDetail = '';
     if (auto.active && Array.isArray(auto.adapter_names) && auto.adapter_names.length) {
       dnsDetail = auto.adapter_names.join(', ');
     } else if (auto.error) {
       dnsDetail = auto.error;
     } else if (!auto.compatible) {
-      dnsDetail = auto.reason || 'Yönetici izni gerekir';
+      dnsDetail = auto.reason || t('dns.adminRequired');
     } else if (auto.desired) {
-      dnsDetail = 'Sistem DNS yönlendirmesi bekliyor';
+      dnsDetail = t('dns.pendingDetail');
     }
     setText('status-dns-detail', dnsDetail);
     setTitle('status-dns-detail', dnsDetail);
 
     if (best.available) {
       setText('status-best', best.name || '—');
-      setText('status-best-rtt', best.has_rtt ? formatRTT(best.rtt_ms) : 'ölçüm bekleniyor');
+      setText('status-best-rtt', best.has_rtt ? formatRTT(best.rtt_ms) : t('metric.measuring'));
     } else {
-      setText('status-best', serverList.length ? 'Sağlıklı sunucu yok' : 'Sunucu eklenmedi');
+      setText('status-best', serverList.length ? t('metric.noHealthy') : t('metric.noServer'));
       setText('status-best-rtt', '');
     }
 
@@ -779,7 +860,7 @@
     setTitle('status-install', runtime.installed_exe || runtime.install_dir || '');
     setText('status-exe', baseName(runtime.exe_path));
     setTitle('status-exe', runtime.exe_path || '');
-    setText('status-startup', startup.configured ? 'Task Scheduler (ONLOGON, HIGHEST, gizli)' : 'Kapalı');
+    setText('status-startup', startup.configured ? t('startup.summary') : t('startup.hint.off'));
     if (startup.error) setTitle('status-startup', startup.error);
     else setTitle('status-startup', startupHint(startup));
     setText('status-startup-target', startup.configured && startup.target ? baseName(startup.target) : '—');
@@ -796,11 +877,11 @@
     const cacheMax = Number(cache.max_entries) || 0;
     setText('metric-queries', formatNumber(queries));
     setText('metric-cache-hit', lookups > 0 ? formatPercent((hits + staleHits) / lookups) : '—');
-    let cacheNote = formatNumber(cacheEntries) + ' / ' + formatNumber(cacheMax) + ' kayıt';
-    if (staleHits > 0) cacheNote += ' · ' + formatNumber(staleHits) + ' stale';
+    let cacheNote = t('metric.cacheNote', { used: formatNumber(cacheEntries), max: formatNumber(cacheMax) });
+    if (staleHits > 0) cacheNote += ' · ' + t('metric.staleNote', { count: formatNumber(staleHits) });
     setText('metric-cache-note', cacheNote);
     setText('metric-errors', formatNumber(metrics.errors));
-    setText('metric-errors-note', queries > 0 ? formatNumber(metrics.completed) + ' yanıtlandı' : '');
+    setText('metric-errors-note', queries > 0 ? t('metric.responded', { count: formatNumber(metrics.completed) }) : '');
     setText('metric-blocked', formatNumber(metrics.blocked));
 
     updateInstallButtons(runtime);
@@ -828,24 +909,25 @@
       const hasRTT = Boolean(server.has_rtt);
       const attempts = (Number(server.successes) || 0) + (Number(server.failures) || 0);
       const bootstrap = Array.isArray(server.bootstrap) && server.bootstrap.length
-        ? 'Bootstrap: ' + server.bootstrap.join(', ')
+        ? t('servers.bootstrap', { list: server.bootstrap.join(', ') })
         : '';
-      const checked = server.last_checked_at ? 'son test ' + shortTime(server.last_checked_at) : '';
+      const checked = server.last_checked_at ? t('servers.lastTest', { time: shortTime(server.last_checked_at) }) : '';
       const meta = [bootstrap, checked].filter(Boolean).join(' · ');
       let roleDetail = '';
-      if (!enabled) roleDetail = 'Kullanıcı tarafından kapatıldı';
-      else if (server.role === 'offline') roleDetail = server.last_error ? truncate(server.last_error, 96) : 'Ardışık hatalar';
-      else if (Number(server.consecutive_failures) > 0) roleDetail = Number(server.consecutive_failures) + ' ardışık hata';
-      else if (server.role === 'active') roleDetail = 'Auto-Best';
-      else roleDetail = 'Hazır';
+      if (!enabled) roleDetail = t('servers.disabledByUser');
+      else if (server.role === 'offline') roleDetail = server.last_error ? truncate(server.last_error, 96) : t('servers.consecutiveFailures');
+      else if (Number(server.consecutive_failures) > 0) {
+        roleDetail = t('servers.consecutiveCount', { count: Number(server.consecutive_failures) });
+      } else if (server.role === 'active') roleDetail = t('status.best');
+      else roleDetail = t('servers.ready');
 
       const successText = attempts > 0
         ? '<span class="mono">' + esc(formatPercent(Number(server.success_rate) || 0)) + '</span>' +
           '<span class="cell-sub">' + esc(formatNumber(server.successes)) + '/' + esc(formatNumber(attempts)) + '</span>'
-        : '<span class="muted">—</span><span class="cell-sub">test yok</span>';
+        : '<span class="muted">—</span><span class="cell-sub">' + esc(t('servers.noTests')) + '</span>';
       const rttText = hasRTT
         ? '<span class="mono">' + esc(formatRTT(server.rtt_ms)) + '</span><span class="cell-sub">EWMA</span>'
-        : '<span class="muted">—</span><span class="cell-sub">ölçüm yok</span>';
+        : '<span class="muted">—</span><span class="cell-sub">' + esc(t('servers.noMeasurement')) + '</span>';
 
       return '<tr>' +
         '<td><div class="server-cell">' +
@@ -861,12 +943,12 @@
         '<td><span class="badge ' + esc(role.cls) + '">' + esc(role.label) + '</span>' +
           '<span class="cell-sub' + (enabled && server.role === 'offline' ? ' error' : '') + '" title="' + esc(server.last_error || roleDetail) + '">' + esc(truncate(roleDetail, 100)) + '</span></td>' +
         '<td class="actions-col"><div class="row-actions">' +
-          '<label class="switch small" title="' + (enabled ? 'Pasifleştir' : 'Etkinleştir') + '">' +
-            '<input type="checkbox" data-action="toggle-server" data-id="' + esc(server.id) + '" aria-label="' + esc(server.name || 'Sunucu') + ' etkinleştir veya pasifleştir"' + (enabled ? ' checked' : '') + '>' +
+          '<label class="switch small" title="' + esc(enabled ? t('servers.disable') : t('servers.enable')) + '">' +
+            '<input type="checkbox" data-action="toggle-server" data-id="' + esc(server.id) + '" aria-label="' + esc(t('servers.toggleAria', { name: server.name || t('common.server') })) + '"' + (enabled ? ' checked' : '') + '>' +
             '<span class="switch-track" aria-hidden="true"></span>' +
           '</label>' +
-          '<button class="text-btn" type="button" data-action="edit-server" data-id="' + esc(server.id) + '">Düzenle</button>' +
-          '<button class="text-btn danger" type="button" data-action="delete-server" data-id="' + esc(server.id) + '">Sil</button>' +
+          '<button class="text-btn" type="button" data-action="edit-server" data-id="' + esc(server.id) + '">' + esc(t('common.edit')) + '</button>' +
+          '<button class="text-btn danger" type="button" data-action="delete-server" data-id="' + esc(server.id) + '">' + esc(t('common.delete')) + '</button>' +
         '</div></td>' +
       '</tr>';
     }).join('');
@@ -898,33 +980,33 @@
       let targetHtml = '';
       if (action === 'server') {
         const target = serverById[rule.server_id];
-        targetHtml = '<span class="badge info">Sunucu</span>' +
-          '<span class="cell-sub target-name">' + esc(target ? target.name : 'Bilinmeyen sunucu') + '</span>' +
+        targetHtml = '<span class="badge info">' + esc(t('rules.target.server')) + '</span>' +
+          '<span class="cell-sub target-name">' + esc(target ? target.name : t('rules.target.unknownServer')) + '</span>' +
           (target ? '<span class="cell-sub mono">' + esc(target.address) + '</span>' : '');
       } else if (action === 'block') {
-        targetHtml = '<span class="badge bad">Block</span>' +
-          '<span class="cell-sub target-name">' + esc(rule.block_mode === 'empty' ? 'Boş yanıt (NOERROR)' : 'NXDOMAIN') + '</span>';
+        targetHtml = '<span class="badge bad">' + esc(t('rules.action.block')) + '</span>' +
+          '<span class="cell-sub target-name">' + esc(rule.block_mode === 'empty' ? t('rules.block.empty') : t('rules.block.nxdomain')) + '</span>';
       } else {
-        targetHtml = '<span class="badge accent">Auto-Best</span><span class="cell-sub target-name">Havuz</span>';
+        targetHtml = '<span class="badge accent">' + esc(t('status.best')) + '</span><span class="cell-sub target-name">' + esc(t('rules.target.pool')) + '</span>';
       }
       const enabled = Boolean(rule.enabled);
       return '<tr>' +
         '<td><div class="priority-cell"><span class="priority-num">#' + (index + 1) + '</span>' +
           '<div class="priority-actions">' +
-            '<button class="mini-btn" type="button" data-action="move-rule" data-id="' + esc(rule.id) + '" data-direction="up" title="Yukarı taşı" aria-label="Kuralı yukarı taşı"' + (index === 0 ? ' disabled' : '') + '>↑</button>' +
-            '<button class="mini-btn" type="button" data-action="move-rule" data-id="' + esc(rule.id) + '" data-direction="down" title="Aşağı taşı" aria-label="Kuralı aşağı taşı"' + (index === rules.length - 1 ? ' disabled' : '') + '>↓</button>' +
+            '<button class="mini-btn" type="button" data-action="move-rule" data-id="' + esc(rule.id) + '" data-direction="up" title="' + esc(t('rules.moveUp')) + '" aria-label="' + esc(t('rules.moveUpAria')) + '"' + (index === 0 ? ' disabled' : '') + '>↑</button>' +
+            '<button class="mini-btn" type="button" data-action="move-rule" data-id="' + esc(rule.id) + '" data-direction="down" title="' + esc(t('rules.moveDown')) + '" aria-label="' + esc(t('rules.moveDownAria')) + '"' + (index === rules.length - 1 ? ' disabled' : '') + '>↓</button>' +
           '</div>' +
         '</div></td>' +
         '<td><div class="mono cell-main">' + esc(rule.pattern || '—') + '</div><span class="cell-sub">' + esc(patternKind(rule.pattern)) + '</span></td>' +
         '<td>' + targetHtml + '</td>' +
-        '<td><div class="target-line"><span class="badge ' + (enabled ? 'good' : '') + '">' + (enabled ? 'Etkin' : 'Pasif') + '</span>' +
-          '<label class="switch small" title="' + (enabled ? 'Pasifleştir' : 'Etkinleştir') + '">' +
-            '<input type="checkbox" data-action="toggle-rule" data-id="' + esc(rule.id) + '" aria-label="' + esc(rule.pattern || 'Kural') + ' etkinleştir veya pasifleştir"' + (enabled ? ' checked' : '') + '>' +
+        '<td><div class="target-line"><span class="badge ' + (enabled ? 'good' : '') + '">' + esc(enabled ? t('common.enabled') : t('common.disabled')) + '</span>' +
+          '<label class="switch small" title="' + esc(enabled ? t('servers.disable') : t('servers.enable')) + '">' +
+            '<input type="checkbox" data-action="toggle-rule" data-id="' + esc(rule.id) + '" aria-label="' + esc(t('rules.toggleAria', { pattern: rule.pattern || t('rules.col.rule') })) + '"' + (enabled ? ' checked' : '') + '>' +
             '<span class="switch-track" aria-hidden="true"></span>' +
           '</label></div></td>' +
         '<td class="actions-col"><div class="row-actions">' +
-          '<button class="text-btn" type="button" data-action="edit-rule" data-id="' + esc(rule.id) + '">Düzenle</button>' +
-          '<button class="text-btn danger" type="button" data-action="delete-rule" data-id="' + esc(rule.id) + '">Sil</button>' +
+          '<button class="text-btn" type="button" data-action="edit-rule" data-id="' + esc(rule.id) + '">' + esc(t('common.edit')) + '</button>' +
+          '<button class="text-btn danger" type="button" data-action="delete-rule" data-id="' + esc(rule.id) + '">' + esc(t('common.delete')) + '</button>' +
         '</div></td>' +
       '</tr>';
     }).join('');
@@ -949,16 +1031,16 @@
     });
     if (count) {
       count.textContent = filtered.length === ui.logs.length
-        ? formatNumber(filtered.length) + ' kayıt'
-        : formatNumber(filtered.length) + ' / ' + formatNumber(ui.logs.length) + ' kayıt';
+        ? t('logs.count', { count: formatNumber(filtered.length) })
+        : t('logs.filteredCount', { shown: formatNumber(filtered.length), total: formatNumber(ui.logs.length) });
     }
     if (!filtered.length) {
       tbody.innerHTML = '';
       table.hidden = true;
       empty.hidden = false;
       setText('log-empty-text', (query || outcomeFilter !== 'all')
-        ? 'Filtreyle eşleşen kayıt yok.'
-        : 'Henüz sorgu kaydı yok.');
+        ? t('logs.emptyFiltered')
+        : t('logs.empty'));
       return;
     }
     table.hidden = false;
@@ -970,7 +1052,7 @@
       const rcode = entry.rcode || '—';
       const server = entry.server || '—';
       let details = '';
-      if (entry.rule) details += '<span class="cell-sub">kural: ' + esc(entry.rule) + '</span>';
+      if (entry.rule) details += '<span class="cell-sub">' + esc(t('logs.rulePrefix', { rule: entry.rule })) + '</span>';
       if (entry.detail && outcome === 'ERROR') {
         details += '<span class="cell-sub error" title="' + esc(entry.detail) + '">' + esc(truncate(entry.detail, 90)) + '</span>';
       }
@@ -1001,14 +1083,14 @@
       if (!ui.autoBusy) autoSwitch.checked = Boolean(auto.desired);
       autoSwitch.disabled = ui.autoBusy || !auto.compatible;
     }
-    setText('auto-dns-hint', ui.autoBusy ? 'Uygulanıyor…' : autoDNSHint(auto));
+    setText('auto-dns-hint', ui.autoBusy ? t('settings.apply') : autoDNSHint(auto));
 
     const startupSwitch = $('startup-switch');
     if (startupSwitch) {
       if (!ui.startupBusy) startupSwitch.checked = Boolean(startup.configured);
       startupSwitch.disabled = ui.startupBusy || !startup.can_manage;
     }
-    setText('startup-hint', ui.startupBusy ? 'Uygulanıyor…' : startupHint(startup, auto));
+    setText('startup-hint', ui.startupBusy ? t('settings.apply') : startupHint(startup, auto));
 
     setText('settings-install-state', installDescription(runtime));
     setTitle('settings-install-state', runtime.installed_exe || runtime.install_dir || '');
@@ -1034,18 +1116,18 @@
     const pendingNote = $('network-pending-note');
     if (pendingNote) pendingNote.hidden = !runtime.network_pending;
 
-    setText('diag-admin', runtime.is_admin ? 'Yönetici' : 'Standart kullanıcı');
+    setText('diag-admin', runtime.is_admin ? t('common.admin') : t('common.standardUser'));
     setText('diag-listener', listenerLabel(runtime));
     if (runtime.fallback_used) {
-      let portInfo = 'Yedek: ' + (runtime.effective_dns_addr || '—');
-      if (runtime.fallback_reason) portInfo += ' · ' + runtime.fallback_reason;
-      if (runtime.fallback_owner) portInfo += ' · sahip: ' + runtime.fallback_owner;
+      let portInfo = t('settings.portFallback', { addr: runtime.effective_dns_addr || '—' });
+      if (runtime.fallback_reason && I18N.getLang() === 'tr') portInfo += t('settings.portReason', { reason: runtime.fallback_reason });
+      if (runtime.fallback_owner) portInfo += t('settings.portOwner', { owner: runtime.fallback_owner });
       setText('diag-port', portInfo);
     } else {
-      setText('diag-port', 'Birincil: ' + (runtime.effective_dns_addr || '—'));
+      setText('diag-port', t('settings.portPrimary', { addr: runtime.effective_dns_addr || '—' }));
     }
-    let dnsInfo = auto.active ? 'Yönlendirildi' : (auto.desired ? 'Bekliyor' : 'Kapalı');
-    if (auto.error) dnsInfo += ' · hata: ' + auto.error;
+    let dnsInfo = auto.active ? t('dns.redirected') : (auto.desired ? t('dns.pending') : t('dns.off'));
+    if (auto.error) dnsInfo += t('settings.dnsErrorSuffix', { error: auto.error });
     setText('diag-system-dns', dnsInfo);
     setText('diag-statefile', runtime.state_path || '—');
     renderDataDirDiagnostics(runtime);
@@ -1056,7 +1138,7 @@
     setText('info-data-dir', runtime.data_dir || '—');
     setText('info-log-path', runtime.log_path || '—');
     setText('info-exe', runtime.exe_path || '—');
-    setText('info-installed-exe', runtime.installed ? (runtime.installed_exe || '—') : 'Kurulu değil');
+    setText('info-installed-exe', runtime.installed ? (runtime.installed_exe || '—') : t('install.notInstalledLower'));
 
     updateRestoreButtons();
     updateSaveState();
@@ -1066,9 +1148,9 @@
     const el = $('settings-save-state');
     if (!el) return;
     el.classList.toggle('is-dirty', ui.settingsDirty && !ui.settingsBusy);
-    if (ui.settingsBusy) el.textContent = 'Kaydediliyor…';
-    else if (ui.settingsDirty) el.textContent = 'Kaydedilmemiş değişiklikler';
-    else el.textContent = 'Tüm değişiklikler kaydedildi';
+    if (ui.settingsBusy) el.textContent = t('settings.saving');
+    else if (ui.settingsDirty) el.textContent = t('settings.unsaved');
+    else el.textContent = t('settings.savedAll');
   }
 
   function renderDataDirDiagnostics(runtime) {
@@ -1085,16 +1167,16 @@
       }
       return;
     }
-    setText('data-dir-reason', runtime.data_dir_reason || '');
+    setText('data-dir-reason', I18N.getLang() === 'tr' ? (runtime.data_dir_reason || '') : '');
     const list = $('data-dir-attempts');
     if (!list) return;
     const attempts = Array.isArray(runtime.data_dir_attempts) ? runtime.data_dir_attempts : [];
     list.innerHTML = attempts.map(function (attempt) {
       const item = attempt || {};
       const label = item.label ? String(item.label) : '—';
-      let status = 'erişilemedi';
-      if (item.selected) status = item.temporary ? 'kullanılıyor (geçici)' : 'kullanılıyor';
-      else if (item.error) status = String(item.error);
+      let status = t('settings.attempt.unreachable');
+      if (item.selected) status = item.temporary ? t('settings.attempt.usingTemporary') : t('settings.attempt.using');
+      else if (item.error && I18N.getLang() === 'tr') status = String(item.error);
       return '<li><span class="attempt-label mono">' + esc(label) + '</span>' +
         '<span class="attempt-status">' + esc(status) + '</span></li>';
     }).join('');
@@ -1128,10 +1210,10 @@
   function readInt(id, min, max, label) {
     const el = $(id);
     const raw = el ? String(el.value).trim() : '';
-    if (!raw) throw new Error(label + ' boş olamaz.');
+    if (!raw) throw new Error(t('settings.validation.empty', { label: label }));
     const value = Number(raw);
     if (!Number.isFinite(value) || !Number.isInteger(value) || value < min || value > max) {
-      throw new Error(label + ' ' + min + '–' + max + ' aralığında bir tam sayı olmalıdır.');
+      throw new Error(t('settings.validation.integer', { label: label, min: min, max: max }));
     }
     return value;
   }
@@ -1139,23 +1221,23 @@
   function collectSettingsPayload() {
     const listenAddr = $('set-listen-addr').value.trim();
     const fallbackAddr = $('set-fallback-addr').value.trim();
-    if (!listenAddr) throw new Error('Birincil DNS adresi boş olamaz.');
-    if (!fallbackAddr) throw new Error('Yedek DNS adresi boş olamaz.');
+    if (!listenAddr) throw new Error(t('settings.error.listenEmpty'));
+    if (!fallbackAddr) throw new Error(t('settings.error.fallbackEmpty'));
     return {
       filter_aaaa: $('set-filter-aaaa').checked,
-      rtt_interval_sec: readInt('set-rtt-interval', 3, 3600, 'RTT kontrol sıklığı'),
-      cache_size: readInt('set-cache-size', 100, 200000, 'Önbellek boyutu'),
-      min_ttl_sec: readInt('set-min-ttl', 0, 86400, 'Minimum TTL'),
-      max_ttl_sec: readInt('set-max-ttl', 1, 604800, 'Maksimum TTL'),
+      rtt_interval_sec: readInt('set-rtt-interval', 3, 3600, t('settings.rttInterval')),
+      cache_size: readInt('set-cache-size', 100, 200000, t('settings.cacheSize')),
+      min_ttl_sec: readInt('set-min-ttl', 0, 86400, t('settings.minTtl')),
+      max_ttl_sec: readInt('set-max-ttl', 1, 604800, t('settings.maxTtl')),
       serve_stale: $('set-serve-stale').checked,
-      stale_ttl_sec: readInt('set-stale-ttl', 60, 604800, 'Bayat kayıt ömrü'),
-      hedge_ms: readInt('set-hedge-ms', 50, 5000, 'Hedge eşiği'),
-      query_timeout_ms: readInt('set-query-timeout', 500, 15000, 'Sorgu zaman aşımı'),
+      stale_ttl_sec: readInt('set-stale-ttl', 60, 604800, t('settings.staleTtl')),
+      hedge_ms: readInt('set-hedge-ms', 50, 5000, t('settings.hedge')),
+      query_timeout_ms: readInt('set-query-timeout', 500, 15000, t('settings.queryTimeout')),
       network: {
         listen_addr: listenAddr,
         fallback_addr: fallbackAddr,
         listen_ipv6: $('set-listen-ipv6').checked,
-        api_port: readInt('set-api-port', 1024, 65535, 'Arayüz portu')
+        api_port: readInt('set-api-port', 1024, 65535, t('settings.apiPort'))
       }
     };
   }
@@ -1179,22 +1261,22 @@
     const reset = $('btn-settings-reset');
     if (save) {
       save.disabled = true;
-      save.textContent = 'Kaydediliyor…';
+      save.textContent = t('common.saving');
     }
     if (reset) reset.disabled = true;
     try {
       await api('/api/settings', { method: 'PUT', body: payload });
       ui.settingsDirty = false;
-      toast('Ayarlar kaydedildi.', 'success');
+      toast(t('settings.saved'), 'success');
     } catch (error) {
       if (error.network || error.status === 401) noteConnectionError(error);
-      setSettingsError(error.message || 'Ayarlar kaydedilemedi.');
-      if (error.network || error.status === 401) toast(error.message || 'KalyxDNS servisine ulaşılamıyor.', 'error');
+      setSettingsError(error.message || t('settings.saveFailed'));
+      if (error.network || error.status === 401) toast(error.message || t('api.networkError'), 'error');
     } finally {
       ui.settingsBusy = false;
       if (save) {
         save.disabled = false;
-        save.textContent = 'Kaydet';
+        save.textContent = t('common.save');
       }
       if (reset) reset.disabled = false;
       updateSaveState();
@@ -1253,7 +1335,7 @@
         method: 'PUT',
         body: serverPayload(server, enabled)
       });
-      toast(server.name + (enabled ? ' etkinleştirildi.' : ' pasifleştirildi.'), 'success');
+      toast(t(enabled ? 'server.toast.enabled' : 'server.toast.disabled', { name: server.name }), 'success');
     } catch (error) {
       input.checked = !enabled;
       input.disabled = false;
@@ -1273,7 +1355,7 @@
         method: 'PUT',
         body: rulePayload(rule, enabled)
       });
-      toast('Kural ' + (enabled ? 'etkinleştirildi.' : 'pasifleştirildi.'), 'success');
+      toast(t(enabled ? 'rules.toast.enabled' : 'rules.toast.disabled'), 'success');
     } catch (error) {
       failAction(error);
       input.checked = !enabled;
@@ -1307,10 +1389,10 @@
     const desired = Boolean(input.checked);
     ui.autoBusy = true;
     input.disabled = true;
-    setText('auto-dns-hint', 'Uygulanıyor…');
+    setText('auto-dns-hint', t('settings.apply'));
     try {
       await api('/api/system/auto-dns', { method: 'POST', body: { enabled: desired } });
-      toast(desired ? 'Sistem DNS yönlendirmesi açıldı.' : 'Sistem DNS yönlendirmesi kapatıldı; ayarlar geri yüklendi.', 'success');
+      toast(desired ? t('settings.autoDnsEnabled') : t('settings.autoDnsDisabled'), 'success');
     } catch (error) {
       input.checked = Boolean(ui.data && ui.data.auto_dns && ui.data.auto_dns.desired);
       failAction(error);
@@ -1328,10 +1410,10 @@
     const enabled = Boolean(input.checked);
     ui.startupBusy = true;
     input.disabled = true;
-    setText('startup-hint', 'Uygulanıyor…');
+    setText('startup-hint', t('settings.apply'));
     try {
       await api('/api/system/startup', { method: 'POST', body: { enabled: enabled } });
-      toast(enabled ? 'Otomatik başlatma açıldı.' : 'Otomatik başlatma kapatıldı.', 'success');
+      toast(enabled ? t('settings.startupEnabled') : t('settings.startupDisabled'), 'success');
     } catch (error) {
       input.checked = Boolean(ui.data && ui.data.startup && ui.data.startup.configured);
       failAction(error);
@@ -1345,14 +1427,14 @@
     if (ui.installBusy || !ui.data) return;
     const runtime = ui.data.runtime || {};
     if (!runtime.is_admin) {
-      toast("Program Files kurulumu için KalyxDNS'i yönetici olarak yeniden başlatın.", 'error');
+      toast(t('settings.installAdminError'), 'error');
       return;
     }
     ui.installBusy = true;
     updateInstallButtons(runtime);
     try {
       await api('/api/system/install', { method: 'POST' });
-      toast("KalyxDNS Program Files dizinine kuruldu. Yeni kopyayı kullanmak için uygulamayı yeniden başlatın.", 'success');
+      toast(t('settings.installSuccess'), 'success');
     } catch (error) {
       failAction(error);
     } finally {
@@ -1369,7 +1451,7 @@
       await api('/api/system/elevate', { method: 'POST' });
       ui.restarting = true;
       renderBanners();
-      toast('Yönetici olarak yeniden başlatılıyor. Yeni pencere açılana kadar bekleyin.', 'info');
+      toast(t('banner.restarting.message'), 'info');
     } catch (error) {
       ui.elevateBusy = false;
       renderBanners();
@@ -1383,7 +1465,7 @@
     updateRestoreButtons();
     try {
       await api('/api/system/restore-dns', { method: 'POST' });
-      toast('DNS ayarları geri yüklendi.', 'success');
+      toast(t('settings.restoreSuccess'), 'success');
     } catch (error) {
       failAction(error);
     } finally {
@@ -1400,7 +1482,7 @@
     if (button) button.disabled = true;
     try {
       await api('/api/cache/flush', { method: 'POST' });
-      toast('Önbellek temizlendi.', 'success');
+      toast(t('settings.cacheFlushed'), 'success');
     } catch (error) {
       failAction(error);
     } finally {
@@ -1416,18 +1498,18 @@
     const button = $('btn-check-all');
     if (button) {
       button.disabled = true;
-      button.textContent = 'Test ediliyor…';
+      button.textContent = t('servers.testing');
     }
     try {
       await api('/api/servers/check', { method: 'POST' });
-      toast('Sunucu testleri tamamlandı.', 'success');
+      toast(t('servers.testsComplete'), 'success');
     } catch (error) {
       failAction(error);
     } finally {
       ui.checkBusy = false;
       if (button) {
         button.disabled = false;
-        button.textContent = 'Şimdi Test Et';
+        button.textContent = t('servers.testNow');
       }
       await refreshState();
     }
@@ -1444,7 +1526,7 @@
       ui.logs = [];
       ui.lastSeq = Number(result && result.last_seq) || 0;
       renderLogs();
-      toast('Canlı kayıtlar temizlendi.', 'success');
+      toast(t('logs.cleared'), 'success');
     } catch (error) {
       failAction(error);
     } finally {
@@ -1471,29 +1553,30 @@
       bootstrap: editing && Array.isArray(server.bootstrap) ? server.bootstrap.join(', ') : '',
       enabled: editing ? Boolean(server.enabled) : true
     };
+    const hint = PROTOCOL_HINTS[protocol] || PROTOCOL_HINTS.doh;
     const html =
       '<form id="modal-form">' +
         '<div class="form-grid">' +
-          '<label class="field" for="srv-name"><span class="field-label">Ad</span>' +
+          '<label class="field" for="srv-name"><span class="field-label">' + esc(t('serverModal.name')) + '</span>' +
             '<input id="srv-name" type="text" maxlength="80" required value="' + esc(values.name) + '" autocomplete="off"></label>' +
-          '<label class="field" for="srv-protocol"><span class="field-label">Protokol</span>' +
+          '<label class="field" for="srv-protocol"><span class="field-label">' + esc(t('serverModal.protocol')) + '</span>' +
             '<select id="srv-protocol">' + protoOptions + '</select></label>' +
-          '<label class="field field-wide" for="srv-address"><span class="field-label">Adres</span>' +
-            '<input id="srv-address" type="text" required value="' + esc(values.address) + '" autocomplete="off" placeholder="' + esc(PROTOCOL_HINTS[protocol].placeholder) + '">' +
-            '<span class="field-hint" id="srv-address-hint">' + esc(PROTOCOL_HINTS[protocol].hint) + '</span></label>' +
-          '<label class="field field-wide" for="srv-bootstrap"><span class="field-label">Bootstrap IP\'leri</span>' +
+          '<label class="field field-wide" for="srv-address"><span class="field-label">' + esc(t('serverModal.address')) + '</span>' +
+            '<input id="srv-address" type="text" required value="' + esc(values.address) + '" autocomplete="off" placeholder="' + esc(hint.placeholder) + '">' +
+            '<span class="field-hint" id="srv-address-hint">' + esc(t(hint.hintKey)) + '</span></label>' +
+          '<label class="field field-wide" for="srv-bootstrap"><span class="field-label">' + esc(t('serverModal.bootstrapLabel')) + '</span>' +
             '<input id="srv-bootstrap" type="text" value="' + esc(values.bootstrap) + '" autocomplete="off" placeholder="1.1.1.1, 1.0.0.1">' +
-            '<span class="field-hint">Virgülle ayırın. Alan adı kullanan sunucularda en az bir IP gerekir.</span></label>' +
+            '<span class="field-hint">' + esc(t('serverModal.bootstrapHint')) + '</span></label>' +
         '</div>' +
-        '<label class="checkbox-row"><input id="srv-enabled" type="checkbox"' + (values.enabled ? ' checked' : '') + '> Etkin</label>' +
+        '<label class="checkbox-row"><input id="srv-enabled" type="checkbox"' + (values.enabled ? ' checked' : '') + '> ' + esc(t('common.enabled')) + '</label>' +
         '<div id="modal-error" class="form-error" hidden></div>' +
         '<div class="modal-actions">' +
-          '<button class="btn" type="button" data-modal-close>Vazgeç</button>' +
-          '<button class="btn primary" type="submit">Kaydet</button>' +
+          '<button class="btn" type="button" data-modal-close>' + esc(t('common.cancel')) + '</button>' +
+          '<button class="btn primary" type="submit">' + esc(t('common.save')) + '</button>' +
         '</div>' +
       '</form>';
     openModal({
-      title: editing ? 'Sunucuyu Düzenle' : 'Sunucu Ekle',
+      title: editing ? t('serverModal.editTitle') : t('serverModal.addTitle'),
       html: html,
       onMount: function (content) {
         const form = content.querySelector('#modal-form');
@@ -1501,9 +1584,9 @@
         const addressInput = content.querySelector('#srv-address');
         const addressHint = content.querySelector('#srv-address-hint');
         function applyProtocolHint() {
-          const hint = PROTOCOL_HINTS[protocolSelect.value] || PROTOCOL_HINTS.udp;
-          addressInput.placeholder = hint.placeholder;
-          addressHint.textContent = hint.hint;
+          const selectedHint = PROTOCOL_HINTS[protocolSelect.value] || PROTOCOL_HINTS.udp;
+          addressInput.placeholder = selectedHint.placeholder;
+          addressHint.textContent = t(selectedHint.hintKey);
         }
         protocolSelect.addEventListener('change', applyProtocolHint);
         form.addEventListener('submit', async function (event) {
@@ -1516,11 +1599,11 @@
             return item.trim();
           }).filter(Boolean);
           if (!name) {
-            setModalError('Sunucu adı boş olamaz.');
+            setModalError(t('server.error.nameRequired'));
             return;
           }
           if (!address) {
-            setModalError('Sunucu adresi boş olamaz.');
+            setModalError(t('server.error.addressRequired'));
             return;
           }
           const payload = {
@@ -1539,11 +1622,11 @@
             }
             ui.modal.submitting = false;
             closeModal(true);
-            toast(editing ? 'Sunucu güncellendi.' : 'Sunucu eklendi.', 'success');
+            toast(t(editing ? 'server.saved.updated' : 'server.saved.added'), 'success');
             await refreshState();
           } catch (error) {
             if (error.network || error.status === 401) noteConnectionError(error);
-            setModalError(error.message || 'Sunucu kaydedilemedi.');
+            setModalError(error.message || t('server.error.saveFailed'));
             endModalSubmit(form);
           }
         });
@@ -1559,49 +1642,49 @@
       ? servers.map(function (server) {
         const selected = editing && rule.server_id === server.id;
         return '<option value="' + esc(server.id) + '"' + (selected ? ' selected' : '') + '>' +
-          esc(server.name) + (server.enabled ? '' : ' (pasif)') + '</option>';
+          esc(server.name) + (server.enabled ? '' : esc(t('ruleModal.passiveSuffix'))) + '</option>';
       }).join('')
-      : '<option value="">Sunucu yok</option>';
+      : '<option value="">' + esc(t('ruleModal.noServers')) + '</option>';
     const blockMode = editing ? (rule.block_mode || 'nxdomain') : 'nxdomain';
     const values = {
       pattern: editing ? rule.pattern : '',
       enabled: editing ? Boolean(rule.enabled) : true
     };
     const actionOptions = [
-      ['auto', 'Auto-Best'],
-      ['server', 'Belirli sunucu'],
-      ['block', 'Block']
+      ['auto', t('rules.action.auto')],
+      ['server', t('rules.action.server')],
+      ['block', t('rules.action.block')]
     ].map(function (item) {
-      return '<option value="' + item[0] + '"' + (action === item[0] ? ' selected' : '') + '>' + item[1] + '</option>';
+      return '<option value="' + item[0] + '"' + (action === item[0] ? ' selected' : '') + '>' + esc(item[1]) + '</option>';
     }).join('');
     const blockOptions = [
-      ['nxdomain', 'NXDOMAIN'],
-      ['empty', 'Boş yanıt (NOERROR)']
+      ['nxdomain', t('rules.block.nxdomain')],
+      ['empty', t('rules.block.empty')]
     ].map(function (item) {
-      return '<option value="' + item[0] + '"' + (blockMode === item[0] ? ' selected' : '') + '>' + item[1] + '</option>';
+      return '<option value="' + item[0] + '"' + (blockMode === item[0] ? ' selected' : '') + '>' + esc(item[1]) + '</option>';
     }).join('');
     const html =
       '<form id="modal-form">' +
         '<div class="form-grid">' +
-          '<label class="field field-wide" for="rule-pattern"><span class="field-label">Alan adı deseni</span>' +
-            '<input id="rule-pattern" type="text" required value="' + esc(values.pattern) + '" autocomplete="off" placeholder="discord.com, *.discord.com, ads*.example.com veya *">' +
-            '<span class="field-hint">Tam eşleşme, alt alan adları, joker veya tüm alan adları.</span></label>' +
-          '<label class="field" for="rule-action"><span class="field-label">Hedef</span>' +
+          '<label class="field field-wide" for="rule-pattern"><span class="field-label">' + esc(t('ruleModal.pattern')) + '</span>' +
+            '<input id="rule-pattern" type="text" required value="' + esc(values.pattern) + '" autocomplete="off" placeholder="' + esc(t('ruleModal.patternPlaceholder')) + '">' +
+            '<span class="field-hint">' + esc(t('ruleModal.patternHint')) + '</span></label>' +
+          '<label class="field" for="rule-action"><span class="field-label">' + esc(t('ruleModal.target')) + '</span>' +
             '<select id="rule-action">' + actionOptions + '</select></label>' +
-          '<div class="field" id="rule-server-field" hidden><label class="field-label" for="rule-server">Sunucu</label>' +
+          '<div class="field" id="rule-server-field" hidden><label class="field-label" for="rule-server">' + esc(t('ruleModal.server')) + '</label>' +
             '<select id="rule-server">' + serverOptions + '</select></div>' +
-          '<div class="field" id="rule-block-field" hidden><label class="field-label" for="rule-block-mode">Block yanıtı</label>' +
+          '<div class="field" id="rule-block-field" hidden><label class="field-label" for="rule-block-mode">' + esc(t('ruleModal.blockMode')) + '</label>' +
             '<select id="rule-block-mode">' + blockOptions + '</select></div>' +
         '</div>' +
-        '<label class="checkbox-row"><input id="rule-enabled" type="checkbox"' + (values.enabled ? ' checked' : '') + '> Etkin</label>' +
+        '<label class="checkbox-row"><input id="rule-enabled" type="checkbox"' + (values.enabled ? ' checked' : '') + '> ' + esc(t('common.enabled')) + '</label>' +
         '<div id="modal-error" class="form-error" hidden></div>' +
         '<div class="modal-actions">' +
-          '<button class="btn" type="button" data-modal-close>Vazgeç</button>' +
-          '<button class="btn primary" type="submit">Kaydet</button>' +
+          '<button class="btn" type="button" data-modal-close>' + esc(t('common.cancel')) + '</button>' +
+          '<button class="btn primary" type="submit">' + esc(t('common.save')) + '</button>' +
         '</div>' +
       '</form>';
     openModal({
-      title: editing ? 'Kuralı Düzenle' : 'Kural Ekle',
+      title: editing ? t('ruleModal.editTitle') : t('ruleModal.addTitle'),
       html: html,
       onMount: function (content) {
         const form = content.querySelector('#modal-form');
@@ -1623,11 +1706,11 @@
           const pattern = content.querySelector('#rule-pattern').value.trim();
           const selectedAction = actionSelect.value;
           if (!pattern) {
-            setModalError('Alan adı deseni boş olamaz.');
+            setModalError(t('rule.error.patternRequired'));
             return;
           }
           if (selectedAction === 'server' && !serverSelect.value) {
-            setModalError('Hedef sunucu seçin.');
+            setModalError(t('rule.error.serverRequired'));
             return;
           }
           const payload = {
@@ -1646,11 +1729,11 @@
             }
             ui.modal.submitting = false;
             closeModal(true);
-            toast(editing ? 'Kural güncellendi.' : 'Kural eklendi.', 'success');
+            toast(t(editing ? 'rule.saved.updated' : 'rule.saved.added'), 'success');
             await refreshState();
           } catch (error) {
             if (error.network || error.status === 401) noteConnectionError(error);
-            setModalError(error.message || 'Kural kaydedilemedi.');
+            setModalError(error.message || t('rule.error.saveFailed'));
             endModalSubmit(form);
           }
         });
@@ -1662,14 +1745,14 @@
     const server = findServer(id);
     if (!server) return;
     const ok = await confirmDialog({
-      title: 'Sunucuyu sil',
-      message: '"' + server.name + '" sunucusu silinsin mi?',
-      confirmLabel: 'Sil'
+      title: t('server.delete.title'),
+      message: t('server.delete.message', { name: server.name }),
+      confirmLabel: t('common.delete')
     });
     if (!ok) return;
     try {
       await api('/api/servers/' + encodeURIComponent(id), { method: 'DELETE' });
-      toast('Sunucu silindi.', 'success');
+      toast(t('server.deleted'), 'success');
     } catch (error) {
       failAction(error);
     }
@@ -1680,14 +1763,14 @@
     const rule = findRule(id);
     if (!rule) return;
     const ok = await confirmDialog({
-      title: 'Kuralı sil',
-      message: '"' + rule.pattern + '" kuralı silinsin mi?',
-      confirmLabel: 'Sil'
+      title: t('rule.delete.title'),
+      message: t('rule.delete.message', { pattern: rule.pattern }),
+      confirmLabel: t('common.delete')
     });
     if (!ok) return;
     try {
       await api('/api/rules/' + encodeURIComponent(id), { method: 'DELETE' });
-      toast('Kural silindi.', 'success');
+      toast(t('rule.deleted'), 'success');
     } catch (error) {
       failAction(error);
     }
@@ -1823,6 +1906,11 @@
     document.addEventListener('click', onDocumentClick);
     document.addEventListener('change', onDocumentChange);
     document.addEventListener('keydown', onDocumentKeydown);
+    document.querySelectorAll('[data-language]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        handleLanguageSelection(button.dataset.language);
+      });
+    });
     window.addEventListener('hashchange', function () {
       const requested = window.location.hash.replace(/^#/, '');
       if (validTab(requested) && requested !== ui.activeTab) activateTab(requested, false);
@@ -1859,6 +1947,7 @@
   }
 
   function boot() {
+    applyLanguage(I18N.getLang(), false);
     bindEvents();
     const requested = window.location.hash.replace(/^#/, '');
     activateTab(validTab(requested) ? requested : 'status', false);

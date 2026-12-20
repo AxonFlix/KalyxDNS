@@ -9,6 +9,11 @@ import _ "embed"
 //go:embed static/index.html
 var IndexHTML []byte
 
+// I18NJS is the bundled Turkish/English control-panel dictionary.
+//
+//go:embed static/i18n.js
+var I18NJS []byte
+
 // AppJS is the dependency-free control panel logic.
 //
 //go:embed static/app.js

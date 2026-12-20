@@ -1,19 +1,21 @@
 // Package tray integrates KalyxDNS with the Windows system tray using the
-// embedded logo and a small Turkish context menu.
+// embedded logo and a context menu localized from the active language.
 package tray
 
 import (
 	"context"
-	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/AxonFlix/KalyxDNS/assets"
+	"github.com/AxonFlix/KalyxDNS/internal/i18n"
 	"github.com/getlantern/systray"
 )
 
 // Status is the live state used to keep the tray menu in sync.
 type Status struct {
+	Language       string
 	AutoDesired    bool
 	AutoActive     bool
 	AutoCompatible bool
@@ -87,6 +89,9 @@ func Run(ctx context.Context, cb Callbacks) {
 }
 
 func onReady(ctx context.Context, cb Callbacks, done <-chan struct{}) {
+	language := i18n.Resolve(i18n.Auto)
+	text := func(key string, args ...any) string { return i18n.Text(language, key, args...) }
+
 	systray.SetIcon(assets.TrayPassiveICO)
 	systray.SetTitle("KalyxDNS")
 	systray.SetTooltip("KalyxDNS")
@@ -94,39 +99,52 @@ func onReady(ctx context.Context, cb Callbacks, done <-chan struct{}) {
 		cb.Logger.Printf("Sistem tepsisi hazır")
 	}
 
-	openItem := systray.AddMenuItem("Pencereyi Aç", "KalyxDNS kontrol panelini aç")
+	openItem := systray.AddMenuItem(text("tray.open"), text("tray.open.tooltip"))
 	systray.AddSeparator()
-	dnsItem := systray.AddMenuItemCheckbox("Otomatik DNS: Pasif", "Sistem DNS'ini 127.0.0.1 adresine yönlendir veya geri yükle", false)
-	restoreItem := systray.AddMenuItem("DNS Ayarlarını Geri Yükle", "Sistem DNS ayarlarını önceki değerlerine döndür")
-	flushItem := systray.AddMenuItem("Önbelleği Temizle", "DNS önbelleğindeki tüm kayıtları temizle")
+	dnsItem := systray.AddMenuItemCheckbox(text("tray.dns.inactive"), text("tray.dns.tooltip"), false)
+	restoreItem := systray.AddMenuItem(text("tray.restore"), text("tray.restore.tooltip"))
+	flushItem := systray.AddMenuItem(text("tray.flush"), text("tray.flush.tooltip"))
 	systray.AddSeparator()
-	quitItem := systray.AddMenuItem("Çıkış (DNS Geri Yükle)", "KalyxDNS'den çık ve sistem DNS ayarlarını geri yükle")
+	quitItem := systray.AddMenuItem(text("tray.quit"), text("tray.quit.tooltip"))
 
 	lastIcon := "passive"
+	var refreshMu sync.Mutex
 	refresh := func() {
+		refreshMu.Lock()
+		defer refreshMu.Unlock()
 		if cb.Status == nil {
 			return
 		}
 		status := cb.Status()
+		language = i18n.Resolve(status.Language)
+		text = func(key string, args ...any) string { return i18n.Text(language, key, args...) }
+		openItem.SetTitle(text("tray.open"))
+		openItem.SetTooltip(text("tray.open.tooltip"))
+		restoreItem.SetTitle(text("tray.restore"))
+		restoreItem.SetTooltip(text("tray.restore.tooltip"))
+		flushItem.SetTitle(text("tray.flush"))
+		flushItem.SetTooltip(text("tray.flush.tooltip"))
+		quitItem.SetTitle(text("tray.quit"))
+		quitItem.SetTooltip(text("tray.quit.tooltip"))
 		canToggle := status.AutoCompatible || status.AutoDesired || status.AutoActive
 		if status.AutoDesired || status.AutoActive {
-			dnsItem.SetTitle("Otomatik DNS: Aktif")
+			dnsItem.SetTitle(text("tray.dns.active"))
 			dnsItem.Check()
 		} else if !status.AutoCompatible {
-			dnsItem.SetTitle("Otomatik DNS: Kullanılamıyor")
+			dnsItem.SetTitle(text("tray.dns.unavailable"))
 			dnsItem.Uncheck()
 		} else {
-			dnsItem.SetTitle("Otomatik DNS: Pasif")
+			dnsItem.SetTitle(text("tray.dns.inactive"))
 			dnsItem.Uncheck()
 		}
 		if canToggle {
 			dnsItem.Enable()
-			dnsItem.SetTooltip("Sistem DNS'ini 127.0.0.1 adresine yönlendir veya geri yükle")
+			dnsItem.SetTooltip(text("tray.dns.tooltip"))
 		} else {
 			dnsItem.Disable()
 			tip := status.AutoReason
 			if tip == "" {
-				tip = "Otomatik DNS için yönetici izni ve etkin bir sunucu gerekir"
+				tip = text("tray.dns.disabledTooltip")
 			}
 			dnsItem.SetTooltip(tip)
 		}
@@ -146,15 +164,15 @@ func onReady(ctx context.Context, cb Callbacks, done <-chan struct{}) {
 		}
 		switch {
 		case status.AutoError != "":
-			systray.SetTooltip("KalyxDNS — Sistem DNS hatası: " + shorten(status.AutoError, 96))
+			systray.SetTooltip(text("tray.tooltip.error", shorten(status.AutoError, 96)))
 		case status.AutoActive:
-			systray.SetTooltip("KalyxDNS — Sistem DNS 127.0.0.1 üzerinden yönlendiriliyor")
+			systray.SetTooltip(text("tray.tooltip.active"))
 		default:
 			addr := status.DNSAddr
 			if addr == "" {
 				addr = "127.0.0.1"
 			}
-			systray.SetTooltip(fmt.Sprintf("KalyxDNS — Yerel DNS: %s", addr))
+			systray.SetTooltip(text("tray.tooltip.local", addr))
 		}
 	}
 

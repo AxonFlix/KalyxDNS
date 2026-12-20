@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KalyxDNS — Local DNS proxy and rule engine for Windows</title>
+  <meta name="description" content="KalyxDNS is a local DNS proxy for Windows 10/11 with DoH, DoT, and UDP support. It provides a rule engine, DNS cache, and safe system DNS management.">
+  <meta name="application-name" content="KalyxDNS">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0e13">
+  <meta name="robots" content="index,follow">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="KalyxDNS">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="tr_TR">
+  <meta property="og:url" content="https://kalyxdns.com/en/">
+  <meta property="og:title" content="KalyxDNS — Local DNS proxy and rule engine for Windows">
+  <meta property="og:description" content="KalyxDNS is a local DNS proxy for Windows 10/11 with DoH, DoT, and UDP support. It provides a rule engine, DNS cache, and safe system DNS management.">
+  <meta property="og:image" content="https://kalyxdns.com/assets/logo.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:alt" content="KalyxDNS logo">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="KalyxDNS — Local DNS proxy and rule engine for Windows">
+  <meta name="twitter:description" content="KalyxDNS is a local DNS proxy for Windows 10/11 with DoH, DoT, and UDP support. It provides a rule engine, DNS cache, and safe system DNS management.">
+  <meta name="twitter:image" content="https://kalyxdns.com/assets/logo.png">
+  <meta name="twitter:image:alt" content="KalyxDNS logo">
+  <link rel="canonical" href="https://kalyxdns.com/en/">
+  <link rel="alternate" hreflang="tr" href="https://kalyxdns.com/">
+  <link rel="alternate" hreflang="en" href="https://kalyxdns.com/en/">
+  <link rel="alternate" hreflang="x-default" href="https://kalyxdns.com/">
+  <link rel="sitemap" type="application/xml" href="/sitemap.xml">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/assets/logo.png">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+  <script type="application/ld+json" id="kalyxdns-structured-data">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://kalyxdns.com/#organization",
+        "name": "KalyxDNS",
+        "url": "https://kalyxdns.com/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://kalyxdns.com/assets/logo.png",
+          "width": 512,
+          "height": 512
+        },
+        "sameAs": [
+          "https://github.com/AxonFlix/KalyxDNS"
+        ]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://kalyxdns.com/#software",
+        "name": "KalyxDNS",
+        "url": "https://kalyxdns.com/en/",
+        "inLanguage": "en",
+        "downloadUrl": "https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/KalyxDNS-Setup-1.0.0.exe",
+        "softwareVersion": "1.0.0",
+        "operatingSystem": "Windows 10/11",
+        "applicationCategory": "UtilitiesApplication",
+        "description": "Local DNS proxy, rule engine, and control panel for Windows 10/11.",
+        "license": "https://github.com/AxonFlix/KalyxDNS/blob/main/LICENSE",
+        "publisher": {
+          "@id": "https://kalyxdns.com/#organization"
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="/en/" aria-label="KalyxDNS home">
+        <img src="/assets/logo.png" width="32" height="32" alt="">
+        <span>KalyxDNS</span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a class="nav-optional" href="#features">Features</a>
+        <a class="nav-optional" href="#download">Download</a>
+        <a class="nav-optional" href="#setup">Setup</a>
+        <a class="nav-optional" href="https://github.com/AxonFlix/KalyxDNS" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="lang-switch" href="/" hreflang="tr" lang="tr" aria-label="Türkçe">TR</a>
+        <a class="nav-download" data-release-download-url href="https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/KalyxDNS-Setup-1.0.0.exe">Download Setup</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <img class="hero-logo" src="/assets/logo.png" width="58" height="58" alt="KalyxDNS logo">
+          <p class="eyebrow">Windows 10/11 · Local DNS proxy</p>
+          <h1 id="hero-title"><span class="h1-lead">For Windows,</span> <span class="h1-main">local DNS proxy.</span></h1>
+          <p class="lede">KalyxDNS answers your queries on <code>127.0.0.1:53</code>; it gathers DoH, DoT, and UDP servers into a single pool, measures them, caches responses, and routes queries according to your rules.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" data-release-download-url href="https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/KalyxDNS-Setup-1.0.0.exe">Download Setup <span aria-hidden="true">↓</span></a>
+            <a class="btn btn-ghost" href="https://github.com/AxonFlix/KalyxDNS" target="_blank" rel="noopener noreferrer">Source code</a>
+          </div>
+          <p class="hero-meta">Version <span data-release-version>1.0.0</span> <span aria-hidden="true">·</span> Windows 10/11 x64 <span aria-hidden="true">·</span> MIT</p>
+        </div>
+
+        <aside class="signal" aria-label="DNS query path">
+          <div class="signal-head">
+            <span class="signal-dot" aria-hidden="true"></span>
+            <span>Query path</span>
+          </div>
+          <ol class="signal-list">
+            <li><span>Client</span><span class="arrow" aria-hidden="true">→</span><code>127.0.0.1:53</code></li>
+            <li><span>KalyxDNS</span><span class="arrow" aria-hidden="true">→</span><code>rule · cache · metrics</code></li>
+            <li><span>Upstream</span><span class="arrow" aria-hidden="true">→</span><code>DoH · DoT · UDP</code></li>
+          </ol>
+          <p class="signal-foot">System DNS is redirected only with administrator permission.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="features" class="section" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Features</p>
+          <h2 id="features-title">The entire local DNS pipeline.</h2>
+          <p>KalyxDNS answers queries on 127.0.0.1; upstream selection, cache, rules, and system DNS management all live in one panel.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">01</span><h3>Local DNS proxy</h3></div>
+            <p>Listens for UDP and TCP on 127.0.0.1:53, with optional IPv6 loopback support, answering queries from a single point.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">02</span><h3>Measured upstream pool</h3></div>
+            <p>Uses DoH, DoT, and UDP servers together. EWMA-based RTT measurement, health checks, and hedging/failover take slow or failing servers out of rotation.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">03</span><h3>Rule engine</h3></div>
+            <p>Exact-match, wildcard, and domain rules; targets are Auto-Best, a specific server, or blocking. Queries are routed in priority order.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">04</span><h3>TTL cache</h3></div>
+            <p>TTL-respecting LRU cache, negative answers, and RFC 8767 serve-stale support. Repeated queries are answered without going upstream.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">05</span><h3>Live logs</h3></div>
+            <p>Recent queries, protocol, RTT, and errors are visible instantly in the panel. A local API and embedded UI mean no extra runtime is required.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-top"><span class="feature-num" aria-hidden="true">06</span><h3>Windows DNS management</h3></div>
+            <p>Redirects system DNS with administrator permission, backs up the original settings, and restores them on normal exit. A state file is kept for crash recovery.</p>
+          </article>
+        </div>
+
+        <p class="note"><strong>No default servers.</strong> No DNS server comes with the installation. Queries return SERVFAIL until you add at least one DoH, DoT, or UDP server; automatic DNS can be enabled only while at least one server is active.</p>
+      </div>
+    </section>
+
+    <section id="download" class="section" aria-labelledby="download-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Download</p>
+          <h2 id="download-title">Download and install.</h2>
+          <p>A single installer package for Windows 10/11 x64. After installation, you add your own upstream servers.</p>
+        </div>
+
+        <div class="download-panel">
+          <div class="download-main">
+            <p class="file-name" data-release-filename>KalyxDNS-Setup-1.0.0.exe</p>
+            <dl class="filefacts">
+              <div><dt>Version</dt><dd><span data-release-version>1.0.0</span></dd></div>
+              <div><dt>Platform</dt><dd>Windows 10/11 x64</dd></div>
+              <div><dt>Size</dt><dd><span data-release-size>3.4 MB</span></dd></div>
+            </dl>
+            <a class="btn btn-primary btn-wide" data-release-download-url href="https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/KalyxDNS-Setup-1.0.0.exe">Download Setup <span aria-hidden="true">↓</span></a>
+            <div class="verify-summary">
+              <p class="verify-label">SHA-256 verification summary</p>
+              <div class="hash-row">
+                <code class="hash" id="setup-sha256" data-release-sha256>6b17758907e708436d213a9c53ace64b2ddcf2cb4f9692e838bba60525104151</code>
+                <button class="copy" type="button" data-copy-hash hidden>Copy</button>
+              </div>
+              <p class="small smartscreen-note"><strong>SmartScreen note:</strong> The installer is unsigned; Windows may show an “Unknown publisher” warning. Compare the SHA-256 value with the summary above before running the file.</p>
+              <span class="sr-only" role="status" aria-live="polite" data-copy-status></span>
+            </div>
+            <p class="small download-note">The installer requires administrator permission; it installs the app to Program Files, creates a Start Menu shortcut, and registers an uninstall entry.</p>
+          </div>
+
+          <div class="checksum">
+            <div class="checksum-head">
+              <h3>Verification</h3>
+            </div>
+            <p class="small">Compare it in PowerShell:</p>
+            <pre class="command"><code data-release-verify-command>Get-FileHash .\KalyxDNS-Setup-1.0.0.exe -Algorithm SHA256</code></pre>
+            <p class="small">Alternative reference: <a data-release-checksum-url href="https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA256SUMS.txt</a></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="setup" class="section" aria-labelledby="setup-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Setup</p>
+          <h2 id="setup-title">From install to first query.</h2>
+        </div>
+
+        <ol class="steps">
+          <li>
+            <h3>Run the setup</h3>
+            <p>Complete the installation with administrator permission. The app is placed under <code>C:\Program Files\KalyxDNS</code> and a Start Menu shortcut is added.</p>
+          </li>
+          <li>
+            <h3>Open KalyxDNS</h3>
+            <p>Open it from the Start Menu. If you are not an administrator, a prompt appears; <strong>Yes</strong> restarts it through UAC, and <strong>No</strong> continues in limited mode.</p>
+          </li>
+          <li>
+            <h3>Add a server</h3>
+            <p>Define your own DoH, DoT, or UDP upstream under <strong>Servers → Add Server</strong>. There is no built-in server list.</p>
+          </li>
+          <li>
+            <h3>Redirect system DNS</h3>
+            <p>Under <strong>Settings → Windows Integration</strong>, turn on <strong>Automatically redirect system DNS</strong>. The original DNS settings are backed up.</p>
+          </li>
+          <li>
+            <h3>Use hidden startup</h3>
+            <p>When automatic DNS is on, the startup task is also enabled. The panel stays hidden when the computer starts; you can open the UI from Start search or from <strong>Open Window</strong> in the tray menu.</p>
+          </li>
+        </ol>
+
+        <p class="note">When closing the app, use <strong>Quit (Restore DNS)</strong> in the system tray to restore the original DNS settings.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a class="brand brand-small" href="/en/" aria-label="KalyxDNS home">
+          <img src="/assets/logo.png" width="24" height="24" alt="">
+          <span>KalyxDNS</span>
+        </a>
+        <p>Local DNS proxy for Windows. Source code is open under the MIT license.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer navigation">
+        <a href="https://github.com/AxonFlix/KalyxDNS" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/AxonFlix/KalyxDNS/blob/main/README.md" target="_blank" rel="noopener noreferrer">Documentation</a>
+        <a href="https://github.com/AxonFlix/KalyxDNS/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a>
+        <a data-release-checksum-url href="https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">SHA-256</a>
+      </nav>
+    </div>
+    <div class="wrap footer-foot">
+      <p>This page uses no cookies, tracking, or third-party fonts or scripts.</p>
+      <p>KalyxDNS · AxonFlix</p>
+    </div>
+  </footer>
+</body>
+</html>

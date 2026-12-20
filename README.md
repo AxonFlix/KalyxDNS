@@ -4,11 +4,23 @@
 
 <h1 align="center">KalyxDNS</h1>
 
-<p align="center"><strong>English</strong></p>
+<p align="center">
+  <a href="#english"><strong>English</strong></a> · <a href="#turkce"><strong>Türkçe</strong></a>
+</p>
 
 <p align="center">
   <strong>Local DNS proxy, rule engine and control panel for Windows 10/11</strong>
 </p>
+
+<p align="center">
+  <img alt="Go" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white">
+  <img alt="Platform" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-34D399">
+</p>
+
+<a id="english" name="english"></a>
+
+## English
 
 <p>
 KalyxDNS is a local DNS proxy and control panel for Windows 10/11 written in Go. It
@@ -18,15 +30,50 @@ upstreams with hedged failover. The upstream list starts empty; add your own res
 and manage system DNS with safe backup and restore.
 </p>
 
+The control panel, tray menu and native dialogs support Turkish and English. KalyxDNS
+follows the Windows display language by default; use the **TR | EN** switch in the
+control panel to choose a language. The preference is persisted in `settings.language`
+(`auto`, `tr`, or `en`) and the tray and dialogs follow it without a restart.
+
+### Install summary
+
+KalyxDNS targets Windows 10/11 x64. Administrator privileges are required for system DNS
+takeover, listening on port 53, installing to Program Files and managing the logon task.
+
+1. Download the latest installer from [GitHub Releases](https://github.com/AxonFlix/KalyxDNS/releases/latest);
+   the file is named `KalyxDNS-Setup-<version>.exe`. Compare its SHA-256 digest with the
+   release's `SHA256SUMS.txt` before you run it.
+2. Run the setup with administrator permission. It installs KalyxDNS to
+   `C:\Program Files\KalyxDNS`, adds a Start Menu shortcut and registers an uninstall
+   entry. The installer is not code-signed, so Windows SmartScreen may show an unknown
+   publisher warning.
+3. Open KalyxDNS. If you are not an administrator, choose **Yes** to restart through UAC
+   or **No** to continue in limited mode. The control panel opens at
+   `http://127.0.0.1:19850`.
+4. Add your own upstream servers under **Servers → Add Server**. No DNS server is
+   preconfigured, and queries return `SERVFAIL` until at least one DoH, DoT or UDP server
+   is active.
+5. Under **Settings → Windows Integration**, enable **Automatically redirect system DNS**.
+   KalyxDNS backs up the original DNS settings, restores them when you choose
+   **Quit (Restore DNS)** from the tray, and recovers a pending state on the next launch
+   after a crash.
+6. While KalyxDNS is hidden in the tray, open the panel by launching KalyxDNS again from
+   Windows Search/Start or by choosing **Open Window** from the tray menu.
+
+<p align="center">
+  <a href="https://github.com/AxonFlix/KalyxDNS/releases/latest"><strong>Download the Windows installer</strong></a><br>
+  <sub>Latest version, SHA-256 and release notes are on GitHub Releases</sub>
+</p>
+
+For a longer English overview, see [English Overview](#english-overview).
+
+<a id="turkce" name="turkce"></a>
+
+## Türkçe Dokümantasyon
+
 <p align="center">
   <strong>Windows için yerel DNS proxy, kural motoru ve kontrol paneli</strong><br>
   <a href="https://kalyxdns.com">kalyxdns.com</a> · <code>github.com/AxonFlix/KalyxDNS</code>
-</p>
-
-<p align="center">
-  <img alt="Go" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white">
-  <img alt="Platform" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white">
-  <img alt="License" src="https://img.shields.io/badge/License-MIT-34D399">
 </p>
 
 <p align="center">
@@ -42,6 +89,11 @@ olarak DoH, DoT ve klasik UDP sunucularını destekler. **Hiçbir upstream sunuc
 Program Files kurulumu ve otomatik başlangıç yönetici yetkisi gerektirir. Normal
 (yönetici olmayan) açılışta uyarı verilir; kullanıcı UAC ile yeniden başlatmayı seçebilir
 veya sınırlı modda devam edebilir. Yönetici olarak açıldığında bu uyarı gösterilmez.
+
+Kontrol paneli, sistem tepsisi menüsü ve yerel pencereler Türkçe ve İngilizce destekler.
+Varsayılan olarak Windows görüntüleme dili kullanılır; paneldeki **TR | EN** anahtarıyla
+dil seçilebilir. Tercih `settings.language` (`auto`, `tr` veya `en`) alanında saklanır;
+tepsi ve pencereler yeniden başlatma gerekmeden bu dili izler.
 
 Arayüz, harici bağımlılık gerektirmeyen gömülü HTML/CSS/JS ve sistem tepsisi
 (`getlantern/systray`) ile çalışır. Görsel dil, logosunun camgöbeği-mor çizgileriyle
@@ -183,6 +235,7 @@ KalyxDNS/
 │  ├─ datadir/                      # veri dizini çözümleme, yazma testi, güvenli geri dönüş
 │  ├─ dnsserver/                    # UDP/TCP dinleyici + sorgu hattı
 │  ├─ elevate/                      # ShellExecute "runas" ile yeniden başlatma
+│  ├─ i18n/                         # dil çözümleme + tepsi/dialog sözlüğü
 │  ├─ install/                      # Program Files kopyalama + .lnk (COM)
 │  ├─ logstore/                     # canlı log halka tamponu
 │  ├─ privacy/                      # kullanıcı/sistem yolu maskeleme
@@ -202,11 +255,12 @@ KalyxDNS/
 │  └─ assets.go                     # go:embed
 ├─ ui/
 │  ├─ ui.go
-│  └─ static/                       # index.html, app.js, styles.css
+│  └─ static/                       # index.html, i18n.js, app.js, styles.css
 ├─ installer/
 │  └─ KalyxDNS.nsi                  # NSIS 3.x kurulum paketi (UTF-8 BOM)
 ├─ web/
-│  ├─ index.html                    # statik tanıtım/indirme sayfası
+│  ├─ index.html                    # Türkçe statik tanıtım/indirme sayfası
+│  ├─ en/index.html                 # İngilizce statik tanıtım/indirme sayfası
 │  ├─ styles.css
 │  ├─ app.js
 │  ├─ sitemap.xml                   # arama motoru site haritası
@@ -352,24 +406,27 @@ Workflow kök `README.md` dosyasını release notu olarak kullanmaz.
 
 İlk sürüm için `v1.0.0` tag'i uygulamanın mevcut Go sürümüyle uyumludur. Farklı bir
 sürüm numarası yayınlanacaksa uygulama içi sürüm bilgisinin ayrıca güncellenmesi gerekir.
-Workflow, release sonrasında `web/index.html` içindeki sürüm, dosya adı, boyut, SHA-256,
-doğrulama komutu ve GitHub indirme bağlantılarını günceller ve bu değişikliği `main`
-dalına bot commit'iyle push eder; Vercel Git entegrasyonu varsa site yeniden yayınlanır.
-`main` dalında workflow bot commit'lerine izin verilmesi gerekir.
+Workflow, release sonrasında `web/index.html` ve `web/en/index.html` içindeki sürüm,
+dosya adı, boyut, SHA-256, doğrulama komutu, GitHub indirme bağlantıları ve JSON-LD
+`softwareVersion`/`downloadUrl` alanlarını günceller; bu değişikliği `main` dalına bot
+commit'iyle push eder. Vercel Git entegrasyonu varsa site yeniden yayınlanır. `main`
+dalında workflow bot commit'lerine izin verilmesi gerekir.
 
 ### İndirme sitesi (Vercel)
 
-Statik sayfa kaynakları `web/` altındadır: `index.html`, `styles.css`, `app.js`,
-`assets/logo.png`, `favicon.ico`, `sitemap.xml` ve `robots.txt`. Kök dizindeki
+Statik sayfa kaynakları `web/` altındadır: `index.html`, `en/index.html`, `styles.css`,
+`app.js`, `assets/logo.png`, `favicon.ico`, `sitemap.xml` ve `robots.txt`. Kök dizindeki
 `vercel.json`, çerçeve tespitini ve derleme adımını kapatır; çıktı dizinini `web` olarak
-verir. Vercel projesi depo kökünden içe aktarıldığında ek ayar gerekmeden `/` adresinde
-yayınlanır.
+verir. Vercel projesi depo kökünden içe aktarıldığında ek ayar gerekmeden `/` ve `/en/`
+adreslerinde yayınlanır; iki sayfa dil değiştirici, canonical ve `hreflang` bağlantılarıyla
+birbirine işaret eder.
 
 - İndirme bağlantıları her sürümde ilgili GitHub Release asset'ine güncellenir; sayfa
   güncel sürüm, dosya adı, boyut, SHA-256, PowerShell doğrulama komutu ve GitHub Releases
   bağlantısını gösterir.
-- `web/sitemap.xml`, `https://kalyxdns.com/` adresini listeler; `web/robots.txt` bu
-  sitemap'e bağlantı verir.
+- `web/sitemap.xml`, `https://kalyxdns.com/` ve `https://kalyxdns.com/en/` adreslerini
+  `tr`/`en`/`x-default` alternatifleriyle listeler; `web/robots.txt` bu sitemap'e bağlantı
+  verir.
 - Sayfa çerez, izleme, harici yazı tipi veya üçüncü taraf komut dosyası yüklemez; tüm
   varlıklar depodadır. GitHub bağlantıları dışarıya gider.
 
@@ -780,6 +837,7 @@ Tüm `/api/*` istekleri (yalnızca `/api/health` hariç) `X-Kalyx-Token` başlı
 | `PUT /api/rules/{id}` / `DELETE /api/rules/{id}` | Kuralı günceller / siler |
 | `POST /api/rules/{id}/move` | `{ "direction": "up" }` veya `"down"` |
 | `PUT /api/settings` | Çözümleme, önbellek, performans ve ağ ayarları |
+| `POST /api/system/language` | `{ "language": "auto" \\| "tr" \\| "en" }` arayüz dilini kaydeder |
 | `POST /api/system/auto-dns` | Sistem DNS yönlendirmesini açar/kapatır |
 | `POST /api/system/restore-dns` | DNS'i geri yükler ve tercihi kapatır |
 | `POST /api/system/startup` | Task Scheduler logon görevini açar/kapatır |
@@ -792,6 +850,7 @@ Tüm `/api/*` istekleri (yalnızca `/api/health` hariç) `X-Kalyx-Token` başlı
 - `runtime.data_dir`, `runtime.data_dir_primary`, `runtime.data_dir_fallback`,
   `runtime.data_dir_temporary`, `runtime.data_dir_reason`, `runtime.data_dir_attempts`:
   etkin/istenen veri dizini (maskeli etiket), yedek modu ve adım adım deneme sonuçları.
+- `runtime.language`: `settings.language` tercihine göre etkin arayüz dili (`tr` veya `en`).
 - `runtime.fallback_owner` / `runtime.fallback_reason`: yedek portun nedeni ve sahibi.
 - `runtime.installed`, `runtime.running_installed`, `runtime.install_dir`,
   `runtime.installed_exe`, `runtime.install_shortcut`: kurulum durumu.
@@ -804,7 +863,7 @@ hedefleri) istemciye ham kullanıcı profili yolu göndermemek için maskeli eti
 ### Statik içerik
 
 - `GET /` — token enjekte edilmiş panel HTML'i.
-- `GET /assets/app.js`, `/assets/styles.css`, `/assets/logo.png`, `/favicon.ico`.
+- `GET /assets/app.js`, `/assets/i18n.js`, `/assets/styles.css`, `/assets/logo.png`, `/favicon.ico`.
 - Yalnızca GET/HEAD desteklenir; bilinmeyen yollar JSON 404 döner.
 
 ---

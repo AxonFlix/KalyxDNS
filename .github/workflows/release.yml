@@ -152,12 +152,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/update_site_release.ps1 -Version "$version" -Tag "$tag" -SizeBytes $size -Sha256 "$sha"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $siteChanges = git status --porcelain -- web/index.html
+          $siteChanges = git status --porcelain -- web/index.html web/en/index.html
           if (-not $siteChanges) {
             Write-Host 'Website already contains this release metadata.'
             exit 0
           }
-          git add -- web/index.html
+          git add -- web/index.html web/en/index.html
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git commit -m "chore(release): update site metadata for $tag"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

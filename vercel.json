@@ -4,6 +4,7 @@
   "buildCommand": null,
   "installCommand": null,
   "outputDirectory": "web",
+  "trailingSlash": true,
   "redirects": [
     {
       "source": "/downloads/KalyxDNS-Setup-1.0.0.exe",

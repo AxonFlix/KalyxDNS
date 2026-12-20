@@ -7,6 +7,7 @@ import (
 	"github.com/AxonFlix/KalyxDNS/internal/cache"
 	"github.com/AxonFlix/KalyxDNS/internal/config"
 	"github.com/AxonFlix/KalyxDNS/internal/dnsserver"
+	"github.com/AxonFlix/KalyxDNS/internal/i18n"
 	"github.com/AxonFlix/KalyxDNS/internal/install"
 	"github.com/AxonFlix/KalyxDNS/internal/logstore"
 	"github.com/AxonFlix/KalyxDNS/internal/privacy"
@@ -25,6 +26,7 @@ type DataDirAttemptView struct {
 // RuntimeView describes the process and its live listeners.
 type RuntimeView struct {
 	Version          string               `json:"version"`
+	Language         string               `json:"language"`
 	UIURL            string               `json:"ui_url"`
 	DataDir          string               `json:"data_dir"`
 	DataDirPrimary   string               `json:"data_dir_primary,omitempty"`
@@ -131,22 +133,22 @@ func countEnabledServers(servers []config.ServerConfig) int {
 	return count
 }
 
-func autoDNSCompatibility(isAdmin bool, rt dnsserver.RuntimeInfo, dataDirFallback bool, enabledServers int) (bool, string) {
+func autoDNSCompatibility(language string, isAdmin bool, rt dnsserver.RuntimeInfo, dataDirFallback bool, enabledServers int) (bool, string) {
 	if dataDirFallback {
-		return false, "Yedek veri dizini etkin olduğu için sistem DNS yönlendirmesi kullanılamaz. Normal veri dizini erişilebilir olduğunda yeniden başlatın"
+		return false, i18n.Text(language, "auto.reason.dataDirFallback")
 	}
 	if !isAdmin {
-		return false, "Sistem DNS'ini değiştirmek için KalyxDNS'i yönetici olarak çalıştırın"
+		return false, i18n.Text(language, "auto.reason.adminRequired")
 	}
 	if enabledServers == 0 {
-		return false, "Sistem DNS yönlendirmesi için önce en az bir etkin upstream sunucu ekleyin"
+		return false, i18n.Text(language, "auto.reason.noServer")
 	}
 	host, port, err := net.SplitHostPort(rt.EffectiveAddr)
 	if err != nil || rt.EffectiveAddr == "" {
-		return false, "DNS dinleyicisi henüz hazır değil"
+		return false, i18n.Text(language, "auto.reason.listenerNotReady")
 	}
 	if rt.FallbackUsed || port != "53" || host != "127.0.0.1" {
-		return false, "Sistem DNS yönlendirmesi yalnızca 127.0.0.1:53 üzerinde kullanılabilir; etkin adres: " + rt.EffectiveAddr
+		return false, i18n.Text(language, "auto.reason.wrongAddress", rt.EffectiveAddr)
 	}
 	return true, ""
 }
@@ -155,6 +157,7 @@ func autoDNSCompatibility(isAdmin bool, rt dnsserver.RuntimeInfo, dataDirFallbac
 func (s *Service) State() State {
 	s.mu.Lock()
 	cfg := s.cfg.Clone()
+	language := i18n.Resolve(cfg.Settings.Language)
 	runtimeInfo := s.dnsServer.Runtime()
 	metrics := s.dnsServer.Metrics()
 	autoState, statusErr := s.winNet.Status()
@@ -214,6 +217,7 @@ func (s *Service) State() State {
 		Network:  cfg.Network,
 		Runtime: RuntimeView{
 			Version:          Version,
+			Language:         language,
 			UIURL:            uiURL,
 			DataDir:          labels.PathLabel(s.dataDir),
 			DataDirPrimary:   dataDirRequestedLabel,
@@ -303,7 +307,7 @@ func (s *Service) State() State {
 		state.Servers = append(state.Servers, view)
 	}
 
-	compatible, reason := autoDNSCompatibility(isAdmin, runtimeInfo, dataDirFallback, countEnabledServers(cfg.Servers))
+	compatible, reason := autoDNSCompatibility(language, isAdmin, runtimeInfo, dataDirFallback, countEnabledServers(cfg.Servers))
 	autoErrText := autoErr
 	if autoErrText == "" && networkErr != "" {
 		autoErrText = labels.Apply(networkErr)
