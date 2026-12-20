@@ -138,6 +138,24 @@ func contextDeadline(ctx context.Context, fallback time.Duration) time.Time {
 	return time.Now().Add(fallback)
 }
 
+// attemptContext reserves a fair slice of the remaining parent deadline for one
+// bootstrap target. Without it a blackholed first target would consume the whole
+// query timeout and the working fallback target would never be tried.
+func attemptContext(parent context.Context, attemptsLeft int) (context.Context, context.CancelFunc) {
+	if parent == nil {
+		parent = context.Background()
+	}
+	if attemptsLeft <= 1 {
+		return context.WithCancel(parent)
+	}
+	if deadline, ok := parent.Deadline(); ok {
+		if remaining := time.Until(deadline); remaining > 0 {
+			return context.WithTimeout(parent, remaining/time.Duration(attemptsLeft))
+		}
+	}
+	return context.WithCancel(parent)
+}
+
 func validateResponse(req, resp *dns.Msg) error {
 	if resp == nil {
 		return fmt.Errorf("boş DNS yanıtı")

@@ -164,6 +164,10 @@ func (m *Manager) Status() (State, error) {
 func (m *Manager) Apply(ctx context.Context, dnsServers []string) (*State, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.applyLocked(ctx, dnsServers)
+}
+
+func (m *Manager) applyLocked(ctx context.Context, dnsServers []string) (*State, error) {
 	servers, err := NormalizeDNSServers(dnsServers)
 	if err != nil {
 		return nil, err
@@ -186,6 +190,11 @@ func (m *Manager) Apply(ctx context.Context, dnsServers []string) (*State, error
 	if len(adapters) == 0 {
 		return nil, fmt.Errorf("etkin bir ağ bağdaştırıcısı bulunamadı; internet bağlantınızı kontrol edin")
 	}
+	for _, ad := range adapters {
+		if err := validateNewSnapshot(ad, servers); err != nil {
+			return nil, err
+		}
+	}
 	now := m.now().UTC()
 	next := State{
 		Version:        StateVersion,
@@ -202,9 +211,12 @@ func (m *Manager) Apply(ctx context.Context, dnsServers []string) (*State, error
 		if err := m.setAdapterDNS(ctx, ad.Name, servers); err != nil {
 			m.logger.Printf("DNS uygulanamadı (%s): %v; geri alma başlatılıyor", ad.Name, err)
 			touched := cloneAdapters(adapters[:i+1])
-			remaining, rollbackErr := m.rollback(ctx, touched)
+			// Rollback must not inherit an expired apply deadline.
+			rollbackCtx, rollbackCancel := operationContext(context.Background())
+			remaining, rollbackErr := m.rollback(rollbackCtx, touched)
+			rollbackCancel()
 			m.persistAfterFailedApply(remaining, servers, &now)
-			m.flushDNSCache(ctx)
+			m.flushDNSCache(context.Background())
 			if rollbackErr != nil {
 				return nil, fmt.Errorf("%q için DNS uygulanamadı (%v); geri alma tamamlanamadı: %w", ad.Name, err, rollbackErr)
 			}
@@ -214,6 +226,118 @@ func (m *Manager) Apply(ctx context.Context, dnsServers []string) (*State, error
 	m.flushDNSCache(ctx)
 	m.logger.Printf("Sistem DNS'i şu adreslere yönlendirildi: %s (bağdaştırıcılar: %s)", strings.Join(servers, ", "), adapterNames(adapters))
 	return &next, nil
+}
+
+// EnsureApplied reconciles the active adapter set with the persisted takeover
+// while that takeover is already active. It adds snapshots for newly active
+// adapters, preserves every original snapshot, and reapplies DNS when an
+// adapter was reset by a reconnect, sleep/resume or external change. It returns
+// true when it captured a new adapter or issued a DNS update.
+func (m *Manager) EnsureApplied(ctx context.Context, dnsServers []string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	servers, err := NormalizeDNSServers(dnsServers)
+	if err != nil {
+		return false, err
+	}
+	state, err := m.loadState()
+	if err != nil {
+		return false, fmt.Errorf("mevcut ağ durumu okunamadı: %w", err)
+	}
+	if !state.Active || len(state.Adapters) == 0 {
+		if _, err := m.applyLocked(ctx, servers); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	ctx, cancel := operationContext(ctx)
+	defer cancel()
+	active, err := m.source.Active(ctx)
+	if err != nil {
+		return false, fmt.Errorf("etkin ağ bağdaştırıcıları listelenemedi: %w", err)
+	}
+	if len(active) == 0 {
+		return false, nil
+	}
+
+	type target struct {
+		snapshot Adapter
+		name     string
+	}
+	before := state.Clone()
+	next := state.Clone()
+	next.AppliedServers = append([]string(nil), servers...)
+	var newSnapshots []Adapter
+	var targets []target
+	for _, ad := range active {
+		if idx, ok := findSnapshotForActive(ad, before.Adapters); ok {
+			if !adapterUsesServers(ad, servers) {
+				targets = append(targets, target{snapshot: before.Adapters[idx].Clone(), name: ad.Name})
+			}
+			continue
+		}
+		if err := validateNewSnapshot(ad, servers); err != nil {
+			return false, err
+		}
+		snapshot := ad.Clone()
+		newSnapshots = append(newSnapshots, snapshot)
+		next.Adapters = append(next.Adapters, snapshot)
+		targets = append(targets, target{snapshot: snapshot, name: ad.Name})
+	}
+	stateChanged := len(newSnapshots) > 0 || !sameStringList(before.AppliedServers, servers)
+	if stateChanged {
+		// Persist new original snapshots before the first network mutation.
+		if err := m.saveState(next); err != nil {
+			return false, fmt.Errorf("ağ durumu kaydedilemedi: %w", err)
+		}
+	}
+	if len(targets) == 0 {
+		return stateChanged, nil
+	}
+
+	for i, tgt := range targets {
+		if err := m.setAdapterDNS(ctx, tgt.name, servers); err != nil {
+			m.logger.Printf("DNS yeniden uygulanamadı (%s): %v; geri alma başlatılıyor", tgt.name, err)
+			touched := make([]Adapter, 0, i+1)
+			for _, done := range targets[:i+1] {
+				touched = append(touched, done.snapshot.Clone())
+			}
+			rollbackCtx, rollbackCancel := operationContext(context.Background())
+			remaining, rollbackErr := m.rollback(rollbackCtx, touched)
+			rollbackCancel()
+			if persistErr := m.persistAfterReconcileFailure(before, remaining); persistErr != nil {
+				m.logger.Printf("Uzlaştırma sonrası durum dosyası güncellenemedi: %v", persistErr)
+			}
+			m.flushDNSCache(context.Background())
+			if rollbackErr != nil {
+				return false, fmt.Errorf("%q için DNS yeniden uygulanamadı (%v); geri alma tamamlanamadı: %w", tgt.name, err, rollbackErr)
+			}
+			return false, fmt.Errorf("%q için DNS yeniden uygulanamadı; değişiklikler geri alındı: %w", tgt.name, err)
+		}
+	}
+	m.flushDNSCache(ctx)
+	if len(newSnapshots) > 0 {
+		names := make([]string, 0, len(newSnapshots))
+		for _, ad := range newSnapshots {
+			names = append(names, ad.Name)
+		}
+		m.logger.Printf("Yeni etkin bağdaştırıcılar sisteme eklendi: %s", strings.Join(names, ", "))
+	}
+	if !stateChanged {
+		m.logger.Printf("Sistem DNS ayarları etkin bağdaştırıcılara yeniden uygulandı")
+	}
+	return true, nil
+}
+
+func (m *Manager) persistAfterReconcileFailure(before State, remaining []Adapter) error {
+	persist := before.Clone()
+	for _, snapshot := range remaining {
+		if !snapshotInList(persist.Adapters, snapshot) {
+			persist.Adapters = append(persist.Adapters, snapshot.Clone())
+		}
+	}
+	return m.saveState(persist)
 }
 
 func (m *Manager) persistAfterFailedApply(remaining []Adapter, servers []string, appliedAt *time.Time) {
@@ -481,26 +605,110 @@ func (m *Manager) saveState(state State) error {
 }
 
 func matchAdapter(snapshot Adapter, all []Adapter) (Adapter, bool) {
-	if guid := strings.TrimSpace(snapshot.InterfaceGuid); guid != "" {
+	snapshotGUID := normalizedGUID(snapshot.InterfaceGuid)
+	if snapshotGUID != "" {
+		// A GUID identifies one physical/logical interface. If it is gone, a
+		// newly created adapter with the same friendly name must not receive the
+		// old snapshot's DNS settings.
 		for _, candidate := range all {
-			if strings.EqualFold(strings.TrimSpace(candidate.InterfaceGuid), guid) {
+			if normalizedGUID(candidate.InterfaceGuid) == snapshotGUID {
 				return candidate, true
 			}
 		}
+		return Adapter{}, false
 	}
 	for _, candidate := range all {
-		if strings.EqualFold(strings.TrimSpace(candidate.Name), strings.TrimSpace(snapshot.Name)) {
+		if sameAdapterName(snapshot.Name, candidate.Name) {
 			return candidate, true
 		}
 	}
-	if snapshot.InterfaceIndex > 0 {
-		for _, candidate := range all {
-			if candidate.InterfaceIndex == snapshot.InterfaceIndex {
-				return candidate, true
+	return Adapter{}, false
+}
+
+func findSnapshotForActive(active Adapter, snapshots []Adapter) (int, bool) {
+	activeGUID := normalizedGUID(active.InterfaceGuid)
+	if activeGUID != "" {
+		for i, snapshot := range snapshots {
+			if normalizedGUID(snapshot.InterfaceGuid) == activeGUID {
+				return i, true
 			}
 		}
 	}
-	return Adapter{}, false
+	for i, snapshot := range snapshots {
+		if normalizedGUID(snapshot.InterfaceGuid) != "" {
+			continue
+		}
+		if sameAdapterName(snapshot.Name, active.Name) {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+func snapshotInList(snapshots []Adapter, wanted Adapter) bool {
+	wantedGUID := normalizedGUID(wanted.InterfaceGuid)
+	for _, snapshot := range snapshots {
+		if wantedGUID != "" {
+			if normalizedGUID(snapshot.InterfaceGuid) == wantedGUID {
+				return true
+			}
+			continue
+		}
+		if normalizedGUID(snapshot.InterfaceGuid) == "" && sameAdapterName(snapshot.Name, wanted.Name) {
+			return true
+		}
+	}
+	return false
+}
+
+func normalizedGUID(value string) string {
+	return strings.ToUpper(strings.Trim(strings.TrimSpace(value), "{}"))
+}
+
+func sameAdapterName(a, b string) bool {
+	a = strings.ToLower(strings.TrimSpace(a))
+	b = strings.ToLower(strings.TrimSpace(b))
+	return a != "" && a == b
+}
+
+func validateNewSnapshot(adapter Adapter, target []string) error {
+	name := strings.TrimSpace(adapter.Name)
+	if name == "" {
+		return fmt.Errorf("etkin bağdaştırıcının adı okunamadı; DNS ayarları değiştirilmedi")
+	}
+	if normalizedGUID(adapter.InterfaceGuid) == "" {
+		return fmt.Errorf("%q bağdaştırıcısı güvenilir biçimde tanımlanamadı (arayüz GUID'i yok); DNS ayarları değiştirilmedi", name)
+	}
+	if adapter.WasAutomatic {
+		return nil
+	}
+	current := staticServersFromSnapshot(adapter)
+	if len(current) == 0 {
+		return fmt.Errorf("%q bağdaştırıcısının mevcut DNS ayarları okunamadı; özgün ayarlar güvenle yedeklenemediği için değişiklik yapılmadı", name)
+	}
+	if sameStringList(current, target) {
+		return fmt.Errorf("%q bağdaştırıcısı zaten %s DNS'ini kullanıyor; özgün DNS ayarları bilinmiyor, önce Windows ağ ayarlarından özgün değere dönün", name, strings.Join(target, ", "))
+	}
+	return nil
+}
+
+func adapterUsesServers(adapter Adapter, servers []string) bool {
+	if adapter.WasAutomatic {
+		return false
+	}
+	return sameStringList(staticServersFromSnapshot(adapter), servers)
+}
+
+func sameStringList(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func cloneAdapters(in []Adapter) []Adapter {

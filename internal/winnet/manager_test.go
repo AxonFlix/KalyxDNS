@@ -158,6 +158,175 @@ func readStateFile(t *testing.T, path string) State {
 	return state
 }
 
+func TestMatchAdapterRequiresMatchingGUID(t *testing.T) {
+	_, static := testAdapters()
+	sameNameDifferentGUID := static
+	sameNameDifferentGUID.InterfaceGuid = "{99999999-9999-4999-8999-999999999999}"
+	if _, ok := matchAdapter(static, []Adapter{sameNameDifferentGUID}); ok {
+		t.Fatal("a GUID snapshot matched an adapter with the same name but a different GUID")
+	}
+	renamed := static
+	renamed.Name = "Yeni Ad"
+	if _, ok := matchAdapter(static, []Adapter{renamed}); !ok {
+		t.Error("a GUID snapshot did not match the same adapter after a name change")
+	}
+	noGUID := static
+	noGUID.InterfaceGuid = ""
+	if _, ok := matchAdapter(noGUID, []Adapter{sameNameDifferentGUID}); !ok {
+		t.Error("a no-GUID snapshot should retain its name fallback")
+	}
+}
+
+func TestApplyRefusesLoopbackAsOriginalDNS(t *testing.T) {
+	_, static := testAdapters()
+	static.OriginalServers = []string{"127.0.0.1"}
+	runner := &fakeRunner{}
+	mgr, statePath := newTestManager(t, []Adapter{static}, []Adapter{static}, runner)
+	if _, err := mgr.Apply(context.Background(), []string{"127.0.0.1"}); err == nil {
+		t.Fatal("Apply() accepted 127.0.0.1 as the original DNS snapshot")
+	}
+	if runner.count() != 0 {
+		t.Errorf("refused apply still executed %d command(s):\n%s", runner.count(), runner.dump())
+	}
+	if _, err := os.Stat(statePath); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("refused apply created a state file: %v", err)
+	}
+}
+
+func TestApplyRefusesUnverifiedSnapshots(t *testing.T) {
+	_, static := testAdapters()
+	noGUID := static
+	noGUID.InterfaceGuid = ""
+	noServers := static
+	noServers.OriginalServers = nil
+	for name, adapter := range map[string]Adapter{"no-guid": noGUID, "empty-static": noServers} {
+		t.Run(name, func(t *testing.T) {
+			runner := &fakeRunner{}
+			mgr, _ := newTestManager(t, []Adapter{adapter}, []Adapter{adapter}, runner)
+			if _, err := mgr.Apply(context.Background(), []string{"127.0.0.1"}); err == nil {
+				t.Fatal("Apply() accepted an adapter without a reversible snapshot")
+			}
+			if runner.count() != 0 {
+				t.Errorf("unsafe apply executed %d command(s):\n%s", runner.count(), runner.dump())
+			}
+		})
+	}
+}
+
+type rollbackContextRunner struct {
+	mu             sync.Mutex
+	calls          int
+	rollbackCancel bool
+}
+
+func (r *rollbackContextRunner) Run(ctx context.Context, _ string, _ ...string) ([]byte, error) {
+	r.mu.Lock()
+	r.calls++
+	call := r.calls
+	r.mu.Unlock()
+	if call == 1 {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if ctx.Err() != nil {
+		r.mu.Lock()
+		r.rollbackCancel = true
+		r.mu.Unlock()
+		return nil, ctx.Err()
+	}
+	return []byte("Ok."), nil
+}
+
+func TestApplyRollbackUsesFreshContext(t *testing.T) {
+	auto, static := testAdapters()
+	runner := &rollbackContextRunner{}
+	source := &fakeSource{active: []Adapter{auto, static}, all: []Adapter{auto, static}}
+	statePath := filepath.Join(t.TempDir(), "kalyxdns.state.json")
+	mgr := NewManagerWithSource(statePath, source, runner, log.New(io.Discard, "", 0))
+	ctx, cancel := context.WithTimeout(context.Background(), 80*time.Millisecond)
+	defer cancel()
+	if _, err := mgr.Apply(ctx, []string{"127.0.0.1"}); err == nil {
+		t.Fatal("Apply() succeeded despite its apply context expiring")
+	}
+	runner.mu.Lock()
+	calls := runner.calls
+	canceledRollback := runner.rollbackCancel
+	runner.mu.Unlock()
+	if calls < 2 {
+		t.Fatalf("rollback did not run after the apply deadline; calls = %d", calls)
+	}
+	if canceledRollback {
+		t.Error("rollback inherited the expired apply deadline")
+	}
+}
+
+func TestEnsureAppliedReconcilesNewAdaptersAndDrift(t *testing.T) {
+	auto, static := testAdapters()
+	source := &fakeSource{active: []Adapter{auto, static}, all: []Adapter{auto, static}}
+	runner := &fakeRunner{}
+	statePath := filepath.Join(t.TempDir(), "kalyxdns.state.json")
+	mgr := NewManagerWithSource(statePath, source, runner, log.New(io.Discard, "", 0))
+	ctx := context.Background()
+	if _, err := mgr.Apply(ctx, []string{"127.0.0.1"}); err != nil {
+		t.Fatalf("initial Apply() error = %v", err)
+	}
+	applied := func(ad Adapter) Adapter {
+		ad.WasAutomatic = false
+		ad.OriginalServers = []string{"127.0.0.1"}
+		return ad
+	}
+	newAdapter := Adapter{
+		Name:            "VPN",
+		InterfaceIndex:  23,
+		InterfaceGuid:   "{33333333-3333-4333-8333-333333333333}",
+		Description:     "VPN adapter",
+		WasAutomatic:    true,
+		OriginalServers: []string{"192.0.2.53"},
+	}
+	source.mu.Lock()
+	source.active = []Adapter{applied(auto), applied(static), newAdapter}
+	source.all = cloneAdapters(source.active)
+	source.mu.Unlock()
+	changed, err := mgr.EnsureApplied(ctx, []string{"127.0.0.1"})
+	if err != nil {
+		t.Fatalf("EnsureApplied() error = %v\n%s", err, runner.dump())
+	}
+	if !changed {
+		t.Fatal("EnsureApplied() did not report the new adapter")
+	}
+	state := readStateFile(t, statePath)
+	if len(state.Adapters) != 3 {
+		t.Fatalf("state adapters = %d, want 3", len(state.Adapters))
+	}
+	if !state.Active || !state.Adapters[0].WasAutomatic || !reflect.DeepEqual(state.Adapters[0].OriginalServers, auto.OriginalServers) {
+		t.Errorf("existing original snapshot was not preserved: %+v", state.Adapters[0])
+	}
+	if !reflect.DeepEqual(state.Adapters[2].OriginalServers, newAdapter.OriginalServers) {
+		t.Errorf("new adapter snapshot = %+v", state.Adapters[2])
+	}
+	drifted := static
+	drifted.WasAutomatic = true
+	drifted.OriginalServers = []string{"192.0.2.23"}
+	source.mu.Lock()
+	source.active = []Adapter{applied(auto), drifted, newAdapter}
+	source.all = cloneAdapters(source.active)
+	source.mu.Unlock()
+	changed, err = mgr.EnsureApplied(ctx, []string{"127.0.0.1"})
+	if err != nil {
+		t.Fatalf("EnsureApplied() after drift error = %v\n%s", err, runner.dump())
+	}
+	if !changed {
+		t.Fatal("EnsureApplied() did not repair the reset adapter")
+	}
+	after := readStateFile(t, statePath)
+	if len(after.Adapters) != 3 || !reflect.DeepEqual(after.Adapters[1].OriginalServers, static.OriginalServers) {
+		t.Errorf("drift repair overwrote original snapshots: %+v", after.Adapters)
+	}
+	if !runner.has("netsh", "interface", "ipv4", "set", "dnsservers", "Wi-Fi", "static", "127.0.0.1", "primary", "validate=no") {
+		t.Errorf("drift repair did not reapply DNS to Wi-Fi:\n%s", runner.dump())
+	}
+}
+
 func TestApplyPersistsAndRestoreRollsBack(t *testing.T) {
 	auto, static := testAdapters()
 	runner := &fakeRunner{}

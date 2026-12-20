@@ -367,6 +367,7 @@ func (p *Pool) QueryServer(ctx context.Context, serverID string, req *dns.Msg) (
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	parent := ctx
 	p.mu.RLock()
 	srv, ok := p.servers[serverID]
 	timeout := p.queryTimeout
@@ -377,12 +378,12 @@ func (p *Pool) QueryServer(ctx context.Context, serverID string, req *dns.Msg) (
 	if !srv.cfg.Enabled {
 		return QueryResult{}, fmt.Errorf("%w: %s", ErrServerDisabled, srv.cfg.Name)
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	attemptCtx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	query := req.Copy()
 	query.Id = dns.Id()
 	start := time.Now()
-	resp, err := srv.client.Exchange(ctx, query)
+	resp, err := srv.client.Exchange(attemptCtx, query)
 	dur := time.Since(start)
 	if err == nil {
 		if resp == nil {
@@ -390,6 +391,11 @@ func (p *Pool) QueryServer(ctx context.Context, serverID string, req *dns.Msg) (
 		} else if RetryableRcode(resp.Rcode) {
 			err = &RcodeError{Rcode: resp.Rcode}
 		}
+	}
+	if err != nil && parent.Err() != nil {
+		// The caller canceled or its own deadline expired; this is not a
+		// signal that the upstream itself is unhealthy.
+		return QueryResult{}, fmt.Errorf("sunucu %q: %w", srv.cfg.Name, parent.Err())
 	}
 	before := srv.status().Health
 	p.recordQueryResult(srv, dur, err)
@@ -475,6 +481,10 @@ func (p *Pool) exchangeCandidates(parent context.Context, req *dns.Msg, cands []
 			if res.err == nil {
 				res.err = fmt.Errorf("boş yanıt")
 			}
+			if parent.Err() != nil {
+				// Cancellation from the caller must not poison health state.
+				return QueryResult{}, parent.Err()
+			}
 			before := res.srv.status().Health
 			p.recordQueryResult(res.srv, res.dur, res.err)
 			after := res.srv.status().Health
@@ -528,6 +538,12 @@ func (p *Pool) recordQueryResult(srv *upstreamServer, rtt time.Duration, err err
 		srv.st.LastRTTMs = float64(rtt) / float64(time.Millisecond)
 	}
 	srv.mu.Unlock()
+	if shouldResetIdle(err) {
+		// A stale HTTP/2 connection may survive network loss long enough to
+		// poison every subsequent probe. Evict idle connections so the next
+		// probe dials a fresh one.
+		closeIdle(srv.client)
+	}
 }
 
 func (p *Pool) recordProbe(srv *upstreamServer, rtt time.Duration, err error, now time.Time) {
@@ -556,6 +572,17 @@ func (p *Pool) recordProbe(srv *upstreamServer, rtt time.Duration, err error, no
 		}
 	}
 	srv.mu.Unlock()
+	if shouldResetIdle(err) {
+		closeIdle(srv.client)
+	}
+}
+
+func shouldResetIdle(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) {
+		return false
+	}
+	var rcodeErr *RcodeError
+	return !errors.As(err, &rcodeErr)
 }
 
 func (p *Pool) logTransition(srv *upstreamServer, before, after string, err error, dur time.Duration, probe bool) {
@@ -638,7 +665,10 @@ func (p *Pool) checkServer(parent context.Context, srv *upstreamServer) {
 	probe.SetQuestion(p.probeName, dns.TypeA)
 	probe.Id = dns.Id()
 	probe.RecursionDesired = true
-	probeCtx, cancel := context.WithTimeout(parent, p.probeTimeout)
+	p.mu.RLock()
+	probeTimeout := p.probeTimeout
+	p.mu.RUnlock()
+	probeCtx, cancel := context.WithTimeout(parent, probeTimeout)
 	defer cancel()
 	start := time.Now()
 	resp, err := srv.client.Exchange(probeCtx, probe)
@@ -649,6 +679,11 @@ func (p *Pool) checkServer(parent context.Context, srv *upstreamServer) {
 			err = &RcodeError{Rcode: resp.Rcode}
 		}
 	}
+	if parent.Err() != nil {
+		// The probe was aborted by the caller (shutdown or a superseding
+		// check), not by the upstream. Do not change health statistics.
+		return
+	}
 	dur := time.Since(start)
 	before := srv.status().Health
 	p.recordProbe(srv, dur, err, time.Now())
@@ -656,12 +691,19 @@ func (p *Pool) checkServer(parent context.Context, srv *upstreamServer) {
 	p.logTransition(srv, before, after, err, dur, true)
 }
 
-// Close releases idle HTTP connections held by pooled clients.
-func (p *Pool) Close() {
+// CloseIdleConnections releases idle HTTP connections held by pooled clients.
+// Active requests continue; the next request or health probe dials fresh
+// connections. This is used after network adapter changes or resume.
+func (p *Pool) CloseIdleConnections() {
 	p.mu.RLock()
 	order := append([]*upstreamServer(nil), p.order...)
 	p.mu.RUnlock()
 	for _, srv := range order {
 		closeIdle(srv.client)
 	}
+}
+
+// Close releases idle HTTP connections held by pooled clients.
+func (p *Pool) Close() {
+	p.CloseIdleConnections()
 }

@@ -85,6 +85,28 @@ func nodataResponse(name string, ttl, minimum uint32) *dns.Msg {
 	return m
 }
 
+func cnameNodataResponse(name string, cnameTTL, soaTTL, minimum uint32) *dns.Msg {
+	m := new(dns.Msg)
+	m.SetQuestion(dns.Fqdn(name), dns.TypeA)
+	m.Response = true
+	m.Rcode = dns.RcodeSuccess
+	m.Answer = []dns.RR{&dns.CNAME{
+		Hdr:    dns.RR_Header{Name: dns.Fqdn(name), Rrtype: dns.TypeCNAME, Class: dns.ClassINET, Ttl: cnameTTL},
+		Target: dns.Fqdn("target.test"),
+	}}
+	m.Ns = []dns.RR{&dns.SOA{
+		Hdr:     dns.RR_Header{Name: "test.", Rrtype: dns.TypeSOA, Class: dns.ClassINET, Ttl: soaTTL},
+		Ns:      "ns.test.",
+		Mbox:    "hostmaster.test.",
+		Serial:  1,
+		Refresh: 3600,
+		Retry:   600,
+		Expire:  86400,
+		Minttl:  minimum,
+	}}
+	return m
+}
+
 func defaultTestOptions() Options {
 	return Options{
 		MaxEntries: 100,
@@ -429,6 +451,50 @@ func TestKeyComposition(t *testing.T) {
 	}
 	if Key(q, false, "auto") == Key(testQuestion("example.test", dns.TypeAAAA), false, "auto") {
 		t.Error("qtype must be part of the cache key")
+	}
+
+	base := KeyForQuery(q, QueryFlags{RD: true}, "auto")
+	for name, flags := range map[string]QueryFlags{
+		"do":   {DO: true, RD: true},
+		"rd":   {},
+		"cd":   {RD: true, CD: true},
+		"edns": {RD: true, EDNS: true},
+	} {
+		if KeyForQuery(q, flags, "auto") == base {
+			t.Errorf("%s request bit must be part of the cache key", name)
+		}
+	}
+}
+
+func TestEntryLifetimeUsesAllRecordTTLs(t *testing.T) {
+	opts := defaultTestOptions()
+	opts.ServeStale = false
+	c, clock := newTestCache(t, opts)
+	msg := aResponse("example.test", "203.0.113.10", 300)
+	msg.Extra = []dns.RR{&dns.A{
+		Hdr: dns.RR_Header{Name: "extra.test.", Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 10},
+		A:   net.ParseIP("203.0.113.11").To4(),
+	}}
+	if !c.Set("all-ttl", msg, "s", c.Generation()) {
+		t.Fatal("Set() failed")
+	}
+	clock.Advance(20 * time.Second)
+	if got := c.Get("all-ttl"); got.State != Miss {
+		t.Errorf("entry with a 10s additional record still fresh after 20s: %+v", got)
+	}
+}
+
+func TestCNAMEOnlyNODATAClassifiedNegative(t *testing.T) {
+	opts := defaultTestOptions()
+	opts.ServeStale = false
+	c, clock := newTestCache(t, opts)
+	msg := cnameNodataResponse("alias.test", 3600, 3600, 60)
+	if !c.Set("nodata", msg, "s", c.Generation()) {
+		t.Fatal("Set() failed for CNAME-only NODATA")
+	}
+	clock.Advance(61 * time.Second)
+	if got := c.Get("nodata"); got.State != Miss {
+		t.Errorf("CNAME-only NODATA survived past its SOA negative TTL: %+v", got)
 	}
 }
 

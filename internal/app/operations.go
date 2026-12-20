@@ -163,6 +163,10 @@ func (s *Service) UpdateServer(id string, input config.ServerConfig) (config.Ser
 	}
 	next := s.cfg.Clone()
 	next.Servers[idx] = normalized
+	if s.cfg.Settings.AutoApplyDNS && countEnabledServers(next.Servers) == 0 {
+		s.mu.Unlock()
+		return config.ServerConfig{}, fmt.Errorf("otomatik DNS açıkken en az bir etkin upstream sunucu kalmalıdır; önce otomatik DNS'i kapatın")
+	}
 	oldServers := s.cfg.Servers
 	if err := s.pool.SetServers(next.Servers); err != nil {
 		s.mu.Unlock()
@@ -198,6 +202,9 @@ func (s *Service) DeleteServer(id string) error {
 	}
 	next := s.cfg.Clone()
 	next.Servers = append(next.Servers[:idx], next.Servers[idx+1:]...)
+	if s.cfg.Settings.AutoApplyDNS && countEnabledServers(next.Servers) == 0 {
+		return fmt.Errorf("otomatik DNS açıkken en az bir etkin upstream sunucu kalmalıdır; önce otomatik DNS'i kapatın")
+	}
 	oldServers := s.cfg.Servers
 	if err := s.pool.SetServers(next.Servers); err != nil {
 		return fmt.Errorf("upstream havuzu güncellenemedi: %w", err)
@@ -472,8 +479,10 @@ func (s *Service) clearAutoDesiredLocked() {
 }
 
 // applyAutoDNSLocked applies or removes the Windows DNS takeover. The caller
-// must hold s.mu.
-func (s *Service) applyAutoDNSLocked(enable bool) error {
+// must hold s.mu. startup is true only for the logon/startup attempt: transient
+// apply failures then keep the saved preference so a later network-ready
+// reconciliation can retry instead of silently disabling the user's choice.
+func (s *Service) applyAutoDNSLocked(enable bool, startup bool) error {
 	ctx := s.ctx
 	if ctx == nil {
 		ctx = context.Background()
@@ -501,7 +510,9 @@ func (s *Service) applyAutoDNSLocked(enable bool) error {
 		if _, err := s.winNet.Apply(ctx, []string{"127.0.0.1"}); err != nil {
 			s.autoErr = "Sistem DNS'i yönlendirilemedi: " + err.Error()
 			s.logger.Printf("%s", s.autoErr)
-			s.clearAutoDesiredLocked()
+			if !startup {
+				s.clearAutoDesiredLocked()
+			}
 			return fmt.Errorf("%s", s.autoErr)
 		}
 		s.cfg.Settings.AutoApplyDNS = true
@@ -511,8 +522,10 @@ func (s *Service) applyAutoDNSLocked(enable bool) error {
 			if _, rbErr := s.winNet.Restore(ctx); rbErr != nil {
 				msg += "; geri alma da başarısız: " + rbErr.Error()
 			}
-			s.cfg.Settings.AutoApplyDNS = false
-			s.storeSettings(s.cfg.Settings)
+			if !startup {
+				s.cfg.Settings.AutoApplyDNS = false
+				s.storeSettings(s.cfg.Settings)
+			}
 			s.autoErr = msg
 			return fmt.Errorf("%s", msg)
 		}
@@ -585,7 +598,7 @@ func (s *Service) ensureStartupForAutoDNSLocked() {
 func (s *Service) SetAutoDNS(enabled bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := s.applyAutoDNSLocked(enabled); err != nil {
+	if err := s.applyAutoDNSLocked(enabled, false); err != nil {
 		return err
 	}
 	if enabled {

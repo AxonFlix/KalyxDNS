@@ -31,19 +31,24 @@ func newUDPClient(cfg config.ServerConfig) (*udpClient, error) {
 }
 
 func (c *udpClient) Exchange(ctx context.Context, req *dns.Msg) (*dns.Msg, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	out, wire, err := prepareQuestion(req)
 	if err != nil {
 		return nil, err
 	}
 	var lastErr error
-	for _, target := range c.targets {
+	for i, target := range c.targets {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		msg, exchangeErr := c.exchangeUDP(ctx, target, out, wire)
+		attemptCtx, cancel := attemptContext(ctx, len(c.targets)-i)
+		msg, exchangeErr := c.exchangeUDP(attemptCtx, target, out, wire)
 		if exchangeErr == nil && msg.Truncated {
-			msg, exchangeErr = c.exchangeTCP(ctx, target, out, wire)
+			msg, exchangeErr = c.exchangeTCP(attemptCtx, target, out, wire)
 		}
+		cancel()
 		if exchangeErr == nil {
 			return msg, nil
 		}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,10 +15,11 @@ import (
 )
 
 type fakeBehavior struct {
-	delay time.Duration
-	err   error
-	rcode int
-	ip    string
+	delay   time.Duration
+	err     error
+	rcode   int
+	ip      string
+	started chan<- struct{}
 }
 
 type fakeClient struct {
@@ -43,6 +45,12 @@ func (f *fakeClient) Exchange(ctx context.Context, req *dns.Msg) (*dns.Msg, erro
 	f.calls++
 	b := f.f
 	f.mu.Unlock()
+	if b.started != nil {
+		select {
+		case b.started <- struct{}{}:
+		default:
+		}
+	}
 	if b.delay > 0 {
 		timer := time.NewTimer(b.delay)
 		defer timer.Stop()
@@ -496,6 +504,151 @@ func TestSetServersPreservesOrResetsStatus(t *testing.T) {
 	}
 	if err := pool.SetServers([]config.ServerConfig{{ID: ""}}); err == nil {
 		t.Error("SetServers accepted an empty ID")
+	}
+}
+
+func TestCanceledChecksAndQueriesDoNotPoisonHealth(t *testing.T) {
+	started := make(chan struct{}, 8)
+	slow := fakeBehavior{delay: time.Second, started: started}
+	pool, _ := newFakeEnv(t, PoolOptions{
+		HedgeDelay:   30 * time.Millisecond,
+		QueryTimeout: 2 * time.Second,
+	}, testServerConfigs("a", "b"), map[string]fakeBehavior{"a": slow, "b": slow})
+
+	checkCtx, cancelCheck := context.WithCancel(context.Background())
+	checkDone := make(chan error, 1)
+	go func() { checkDone <- pool.CheckAll(checkCtx) }()
+	for i := 0; i < 2; i++ {
+		select {
+		case <-started:
+		case <-time.After(2 * time.Second):
+			t.Fatal("health probes did not start")
+		}
+	}
+	cancelCheck()
+	select {
+	case err := <-checkDone:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("CheckAll() error = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("CheckAll() did not stop after cancellation")
+	}
+	for id, snapshot := range snapshotsByID(pool.Snapshot()) {
+		if snapshot.Status.Failures != 0 || snapshot.Status.ConsecutiveFailures != 0 || snapshot.Status.Health != HealthHealthy {
+			t.Errorf("canceled CheckAll poisoned server %s: %+v", id, snapshot.Status)
+		}
+	}
+
+	queryCtx, cancelQuery := context.WithCancel(context.Background())
+	queryDone := make(chan error, 1)
+	go func() {
+		_, err := pool.QueryServer(queryCtx, "a", fakeQuery("canceled.example.test."))
+		queryDone <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("QueryServer attempt did not start")
+	}
+	cancelQuery()
+	select {
+	case err := <-queryDone:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("QueryServer() error = %v, want context.Canceled", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("QueryServer() did not stop after cancellation")
+	}
+	if st := snapshotsByID(pool.Snapshot())["a"].Status; st.Failures != 0 || st.ConsecutiveFailures != 0 {
+		t.Errorf("canceled QueryServer poisoned health: %+v", st)
+	}
+}
+
+func TestAllServersDownAndRecover(t *testing.T) {
+	behaviors := map[string]fakeBehavior{
+		"a": {err: errors.New("offline-a")},
+		"b": {err: errors.New("offline-b")},
+	}
+	pool, fakes := newFakeEnv(t, PoolOptions{
+		HedgeDelay:       20 * time.Millisecond,
+		QueryTimeout:     300 * time.Millisecond,
+		ProbeTimeout:     200 * time.Millisecond,
+		FailureThreshold: 2,
+	}, testServerConfigs("a", "b"), behaviors)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	for i := 0; i < 2; i++ {
+		if err := pool.CheckAll(ctx); err != nil {
+			t.Fatalf("CheckAll() error = %v", err)
+		}
+	}
+	for id, snapshot := range snapshotsByID(pool.Snapshot()) {
+		if snapshot.Status.Health != HealthDown {
+			t.Errorf("server %s health = %s, want down during outage", id, snapshot.Status.Health)
+		}
+	}
+	fakes["a"].setBehavior(fakeBehavior{ip: "203.0.113.7"})
+	fakes["b"].setBehavior(fakeBehavior{ip: "203.0.113.8"})
+	if err := pool.CheckAll(ctx); err != nil {
+		t.Fatalf("recovery CheckAll() error = %v", err)
+	}
+	snaps := snapshotsByID(pool.Snapshot())
+	for id, snapshot := range snaps {
+		if snapshot.Status.Health != HealthHealthy || !snapshot.Status.HasRTT {
+			t.Errorf("server %s did not recover: %+v", id, snapshot.Status)
+		}
+	}
+	result, err := pool.Query(ctx, fakeQuery("recovered.example.test."))
+	if err != nil || result.ServerID == "" {
+		t.Fatalf("query after recovery = %+v, %v", result, err)
+	}
+}
+
+type idleAwareClient struct {
+	*fakeClient
+	closes atomic.Int64
+}
+
+func (c *idleAwareClient) CloseIdleConnections() { c.closes.Add(1) }
+
+func TestPoolEvictsIdleConnectionsOnTransportFailure(t *testing.T) {
+	client := &idleAwareClient{fakeClient: &fakeClient{f: fakeBehavior{err: errors.New("broken connection")}}}
+	pool := NewPool(PoolOptions{
+		HedgeDelay:       10 * time.Millisecond,
+		QueryTimeout:     300 * time.Millisecond,
+		ProbeTimeout:     200 * time.Millisecond,
+		FailureThreshold: 2,
+		ClientFactory: func(config.ServerConfig) (Client, error) {
+			return client, nil
+		},
+	})
+	if err := pool.SetServers(testServerConfigs("a")); err != nil {
+		t.Fatalf("SetServers() error = %v", err)
+	}
+	if err := pool.CheckAll(context.Background()); err != nil {
+		t.Fatalf("CheckAll() error = %v", err)
+	}
+	if client.closes.Load() == 0 {
+		t.Fatal("a transport failure did not evict idle HTTP connections")
+	}
+}
+
+func TestAttemptContextSlicesRemainingDeadline(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	parentDeadline, _ := ctx.Deadline()
+	child, cancelChild := attemptContext(ctx, 4)
+	defer cancelChild()
+	childDeadline, ok := child.Deadline()
+	if !ok || !childDeadline.Before(parentDeadline) || !childDeadline.After(time.Now().Add(100*time.Millisecond)) {
+		t.Fatalf("attempt deadline = %v (parent %v), want a fair slice of the remaining budget", childDeadline, parentDeadline)
+	}
+	last, cancelLast := attemptContext(ctx, 1)
+	defer cancelLast()
+	lastDeadline, _ := last.Deadline()
+	if !lastDeadline.Equal(parentDeadline) {
+		t.Errorf("last attempt deadline = %v, want parent deadline %v", lastDeadline, parentDeadline)
 	}
 }
 

@@ -799,6 +799,58 @@ func TestNewFallsBackWhenPrimaryDataDirectoryIsUnusable(t *testing.T) {
 	}
 }
 
+func TestAutoDNSBlocksRemovingLastEnabledServer(t *testing.T) {
+	newService := func(t *testing.T) (*Service, config.ServerConfig) {
+		t.Helper()
+		svc, err := New(Options{DataDir: t.TempDir(), Logger: log.New(io.Discard, "", 0)})
+		if err != nil {
+			t.Fatalf("New() error = %v", err)
+		}
+		server, err := svc.AddServer(config.ServerConfig{Name: "Only upstream", Protocol: config.ProtocolUDP, Address: "127.0.0.1:5353", Enabled: true})
+		if err != nil {
+			t.Fatalf("AddServer() error = %v", err)
+		}
+		svc.mu.Lock()
+		svc.cfg.Settings.AutoApplyDNS = true
+		svc.mu.Unlock()
+		t.Cleanup(func() {
+			svc.mu.Lock()
+			svc.cfg.Settings.AutoApplyDNS = false
+			svc.mu.Unlock()
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			_ = svc.Shutdown(ctx)
+		})
+		return svc, server
+	}
+
+	t.Run("disable", func(t *testing.T) {
+		svc, server := newService(t)
+		_, err := svc.UpdateServer(server.ID, config.ServerConfig{
+			Name: server.Name, Protocol: server.Protocol, Address: server.Address, Enabled: false,
+		})
+		if err == nil || !strings.Contains(err.Error(), "en az bir etkin") {
+			t.Fatalf("UpdateServer(disable last) error = %v, want active-server guard", err)
+		}
+		state := svc.State()
+		if len(state.Servers) != 1 || !state.Servers[0].Enabled || !state.Settings.AutoApplyDNS {
+			t.Errorf("state changed despite refused disable: servers=%+v auto=%v", state.Servers, state.Settings.AutoApplyDNS)
+		}
+	})
+
+	t.Run("delete", func(t *testing.T) {
+		svc, server := newService(t)
+		err := svc.DeleteServer(server.ID)
+		if err == nil || !strings.Contains(err.Error(), "en az bir etkin") {
+			t.Fatalf("DeleteServer(last) error = %v, want active-server guard", err)
+		}
+		state := svc.State()
+		if len(state.Servers) != 1 || !state.Settings.AutoApplyDNS {
+			t.Errorf("state changed despite refused delete: servers=%+v auto=%v", state.Servers, state.Settings.AutoApplyDNS)
+		}
+	})
+}
+
 func TestAutoDNSCompatibilityRequiresEnabledUpstream(t *testing.T) {
 	rt := dnsserver.RuntimeInfo{EffectiveAddr: "127.0.0.1:53"}
 	if ok, reason := autoDNSCompatibility(true, rt, false, 0); ok || !strings.Contains(reason, "sunucu") {

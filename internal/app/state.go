@@ -162,6 +162,7 @@ func (s *Service) State() State {
 	apiPort := s.apiPort
 	isAdmin := s.isAdmin
 	autoErr := s.autoErr
+	networkErr := s.networkErr
 	startErr := s.startErr
 	initialized := s.initialized
 	networkPending := cfg.Network != s.networkAtStartup
@@ -304,6 +305,9 @@ func (s *Service) State() State {
 
 	compatible, reason := autoDNSCompatibility(isAdmin, runtimeInfo, dataDirFallback, countEnabledServers(cfg.Servers))
 	autoErrText := autoErr
+	if autoErrText == "" && networkErr != "" {
+		autoErrText = labels.Apply(networkErr)
+	}
 	if statusErr != nil && autoErrText == "" {
 		autoErrText = labels.Apply("Ağ durum dosyası okunamadı: " + statusErr.Error())
 	}

@@ -112,14 +112,21 @@ func (s *Server) ServeDNS(w dns.ResponseWriter, r *dns.Msg) {
 		routeKey = "server:" + rule.ServerID
 	}
 	doBit := false
+	hasEDNS := false
 	if opt := r.IsEdns0(); opt != nil {
 		doBit = opt.Do()
+		hasEDNS = true
 	}
 	filterBit := "f0"
 	if settings.FilterAAAA {
 		filterBit = "f1"
 	}
-	cacheKey := cache.Key(q, doBit, routeKey+"|"+filterBit)
+	cacheKey := cache.KeyForQuery(q, cache.QueryFlags{
+		DO:   doBit,
+		RD:   r.RecursionDesired,
+		CD:   r.CheckingDisabled,
+		EDNS: hasEDNS,
+	}, routeKey+"|"+filterBit)
 	cacheable := cacheableQuestion(r) && !hasNonCacheableEDNS(r)
 
 	var generation uint64
@@ -130,7 +137,7 @@ func (s *Server) ServeDNS(w dns.ResponseWriter, r *dns.Msg) {
 		case cache.Fresh:
 			if lookup.Msg != nil {
 				s.metrics.cacheHits.Add(1)
-				finish(lookup.Msg, logMeta{
+				finish(cachedResponse(lookup.Msg, q), logMeta{
 					Server: lookup.Server, Cache: logstore.OutcomeHit,
 					RCode: rcodeString(lookup.Msg.Rcode), Rule: ruleLabel,
 				})
@@ -142,7 +149,7 @@ func (s *Server) ServeDNS(w dns.ResponseWriter, r *dns.Msg) {
 				if refreshGen, ok := s.opts.Cache.BeginRefresh(cacheKey); ok {
 					s.launchRefresh(cacheKey, r.Copy(), rule, matched, settings, refreshGen)
 				}
-				finish(lookup.Msg, logMeta{
+				finish(cachedResponse(lookup.Msg, q), logMeta{
 					Server: lookup.Server, Cache: logstore.OutcomeStale,
 					RCode: rcodeString(lookup.Msg.Rcode), Rule: ruleLabel,
 				})
@@ -228,7 +235,16 @@ func (s *Server) resolve(ctx context.Context, req *dns.Msg, rule config.Rule, ma
 }
 
 func (s *Server) launchRefresh(cacheKey string, req *dns.Msg, rule config.Rule, matched bool, settings config.Settings, generation uint64) {
+	select {
+	case s.refreshSem <- struct{}{}:
+	default:
+		// Keep the stale answer and let a later request retry. This bounds
+		// background refresh goroutines during upstream outages.
+		s.opts.Cache.EndRefresh(cacheKey, generation)
+		return
+	}
 	go func() {
+		defer func() { <-s.refreshSem }()
 		base := s.ctx
 		if base == nil {
 			base = context.Background()
@@ -281,6 +297,10 @@ func (s *Server) writeResponse(w dns.ResponseWriter, req, resp *dns.Msg) {
 		return
 	}
 	resp.Id = req.Id
+	if req.IsEdns0() == nil {
+		// RFC 6891: OPT is only meaningful when the requester used EDNS.
+		resp.Extra = withoutOPT(resp.Extra)
+	}
 	network := ""
 	if w.LocalAddr() != nil {
 		network = w.LocalAddr().Network()
@@ -301,6 +321,27 @@ func (s *Server) writeResponse(w dns.ResponseWriter, req, resp *dns.Msg) {
 		s.metrics.errors.Add(1)
 		s.logf("DNS yanıtı yazılamadı: %v", err)
 	}
+}
+
+func cachedResponse(msg *dns.Msg, q dns.Question) *dns.Msg {
+	if msg == nil {
+		return msg
+	}
+	// The cache stores canonical lowercase names. Echo the current requester's
+	// exact QNAME case so 0x20-validating clients accept the response.
+	msg.Question = []dns.Question{q}
+	return msg
+}
+
+func withoutOPT(records []dns.RR) []dns.RR {
+	out := records[:0]
+	for _, rr := range records {
+		if rr == nil || rr.Header().Rrtype == dns.TypeOPT {
+			continue
+		}
+		out = append(out, rr)
+	}
+	return out
 }
 
 func (s *Server) logQuery(start time.Time, req *dns.Msg, meta logMeta) {

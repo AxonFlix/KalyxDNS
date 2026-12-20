@@ -131,14 +131,31 @@ func New(opts Options) *Cache {
 	}
 }
 
-// Key builds a cache key from the DNS question, the EDNS DO bit and a routing
-// tag. Including the route keeps answers from different rule targets apart.
-func Key(q dns.Question, doBit bool, route string) string {
+// QueryFlags captures request bits that change upstream semantics and response
+// shape. They are part of the cache key so an answer produced for one request
+// mode is never served to an incompatible query.
+type QueryFlags struct {
+	DO   bool
+	RD   bool
+	CD   bool
+	EDNS bool
+}
+
+// KeyForQuery builds a cache key including all query modes that affect the
+// response. The route tag keeps answers for different rule targets apart.
+func KeyForQuery(q dns.Question, flags QueryFlags, route string) string {
 	name := strings.ToLower(q.Name)
 	if name == "" {
 		name = "."
 	}
-	return fmt.Sprintf("%s|%d|%d|%t|%s", name, q.Qtype, q.Qclass, doBit, route)
+	return fmt.Sprintf("%s|%d|%d|%t|%t|%t|%t|%s",
+		name, q.Qtype, q.Qclass, flags.DO, flags.RD, flags.CD, flags.EDNS, route)
+}
+
+// Key builds a cache key from the DNS question, the EDNS DO bit and a routing
+// tag. It is retained for callers that only distinguish the classic query mode.
+func Key(q dns.Question, doBit bool, route string) string {
+	return KeyForQuery(q, QueryFlags{DO: doBit, RD: true, EDNS: doBit}, route)
 }
 
 // Get looks up key. Fresh answers have their TTLs decremented by their age.
@@ -275,10 +292,9 @@ func (c *Cache) prepareStoredMessage(msg *dns.Msg) (ttl uint32, negative bool, o
 	if minSec > maxSec {
 		minSec = maxSec
 	}
-	negative = msg.Rcode == dns.RcodeNameError || len(msg.Answer) == 0
-	var answerMin uint32
-	haveAnswer := false
-
+	negative = msg.Rcode == dns.RcodeNameError || !hasTerminalAnswer(msg)
+	haveAll := false
+	var allMin uint32
 	clampSection := func(rrs []dns.RR) {
 		for _, rr := range rrs {
 			if rr == nil {
@@ -287,23 +303,15 @@ func (c *Cache) prepareStoredMessage(msg *dns.Msg) (ttl uint32, negative bool, o
 			if _, isOPT := rr.(*dns.OPT); isOPT {
 				continue
 			}
-			rr.Header().Ttl = clampTTL(rr.Header().Ttl, minSec, maxSec)
+			t := clampTTL(rr.Header().Ttl, minSec, maxSec)
+			rr.Header().Ttl = t
+			if !haveAll || t < allMin {
+				allMin = t
+				haveAll = true
+			}
 		}
 	}
-	for _, rr := range msg.Answer {
-		if rr == nil {
-			continue
-		}
-		if _, isOPT := rr.(*dns.OPT); isOPT {
-			continue
-		}
-		t := clampTTL(rr.Header().Ttl, minSec, maxSec)
-		rr.Header().Ttl = t
-		if !haveAnswer || t < answerMin {
-			answerMin = t
-			haveAnswer = true
-		}
-	}
+	clampSection(msg.Answer)
 	clampSection(msg.Ns)
 	clampSection(msg.Extra)
 
@@ -323,10 +331,10 @@ func (c *Cache) prepareStoredMessage(msg *dns.Msg) (ttl uint32, negative bool, o
 			negTTL = soa.Minttl
 		}
 		ttl = clampTTL(negTTL, minSec, maxSec)
-		if haveAnswer && answerMin < ttl {
-			// For NXDOMAIN responses with a CNAME chain, the chain TTL still
-			// bounds how long the cached response remains useful.
-			ttl = answerMin
+		if haveAll && allMin < ttl {
+			// A CNAME chain or any other record with a shorter TTL bounds how
+			// long the whole cached response can be served safely.
+			ttl = allMin
 		}
 		if ttl == 0 {
 			return 0, true, false
@@ -336,10 +344,32 @@ func (c *Cache) prepareStoredMessage(msg *dns.Msg) (ttl uint32, negative bool, o
 		soa.Hdr.Ttl = ttl
 		return ttl, true, true
 	}
-	if !haveAnswer || answerMin == 0 {
+	if !haveAll || allMin == 0 {
 		return 0, false, false
 	}
-	return answerMin, false, true
+	return allMin, false, true
+}
+
+// hasTerminalAnswer distinguishes a positive answer from NODATA. A CNAME or
+// DNAME chain without a final RR of the requested type is still NODATA when the
+// response carries an authority SOA.
+func hasTerminalAnswer(msg *dns.Msg) bool {
+	if msg == nil || len(msg.Answer) == 0 {
+		return false
+	}
+	if len(msg.Question) != 1 {
+		return true
+	}
+	qtype := msg.Question[0].Qtype
+	if qtype == dns.TypeANY {
+		return true
+	}
+	for _, rr := range msg.Answer {
+		if rr != nil && rr.Header().Rrtype == qtype {
+			return true
+		}
+	}
+	return false
 }
 
 func clampTTL(ttl, min, max uint32) uint32 {

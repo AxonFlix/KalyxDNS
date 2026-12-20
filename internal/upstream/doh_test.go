@@ -196,6 +196,32 @@ func TestDoHClientRejectsBadResponses(t *testing.T) {
 	})
 }
 
+func TestDoHClientSeparatesBootstrapTargets(t *testing.T) {
+	cfg := config.ServerConfig{
+		Name:      "Multi DoH",
+		Protocol:  config.ProtocolDoH,
+		Address:   "https://dns.example.test/dns-query",
+		Bootstrap: []string{"192.0.2.10", "192.0.2.11"},
+	}
+	client, err := NewClient(cfg)
+	if err != nil {
+		t.Fatalf("NewClient() error = %v", err)
+	}
+	doh := client.(*dohClient)
+	defer doh.CloseIdleConnections()
+	if len(doh.targets) != 2 || doh.targets[0] != "192.0.2.10:443" || doh.targets[1] != "192.0.2.11:443" {
+		t.Errorf("targets = %v", doh.targets)
+	}
+	if len(doh.routes) != 2 || doh.routes[0].transport == doh.routes[1].transport {
+		t.Fatal("bootstrap targets share one HTTP transport; a stalled target could block failover")
+	}
+	for _, route := range doh.routes {
+		if route.transport.ResponseHeaderTimeout <= 0 || route.transport.HTTP2 == nil || route.transport.HTTP2.SendPingTimeout <= 0 {
+			t.Errorf("route %s is missing half-open connection timeouts", route.target)
+		}
+	}
+}
+
 func TestDoHClientPlainHTTPAndMissingBootstrapRejected(t *testing.T) {
 	cfg := config.ServerConfig{ID: "x", Name: "X", Protocol: config.ProtocolDoH, Address: "http://dns.example.com/dns-query", Bootstrap: []string{"1.1.1.1"}}
 	if _, err := NewClient(cfg); err == nil {

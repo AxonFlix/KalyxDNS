@@ -116,6 +116,7 @@ type Server struct {
 	cancel         context.CancelFunc
 	started        bool
 	sem            chan struct{}
+	refreshSem     chan struct{}
 	dnsServers     []*dns.Server
 	wg             sync.WaitGroup
 	endpoints      []Endpoint
@@ -152,9 +153,17 @@ func New(opts Options) *Server {
 	if opts.PortOwner == nil {
 		opts.PortOwner = winnet.LookupPortOwner
 	}
+	refreshWorkers := opts.MaxWorkers / 4
+	if refreshWorkers < 4 {
+		refreshWorkers = 4
+	}
+	if refreshWorkers > 64 {
+		refreshWorkers = 64
+	}
 	return &Server{
-		opts: opts,
-		sem:  make(chan struct{}, opts.MaxWorkers),
+		opts:       opts,
+		sem:        make(chan struct{}, opts.MaxWorkers),
+		refreshSem: make(chan struct{}, refreshWorkers),
 	}
 }
 
@@ -236,14 +245,19 @@ func (s *Server) Start(parent context.Context) error {
 			s.logf("DNS birincil adresi %s yönetici izni olmadan kullanılamaz; yedek adres denenecek", s.opts.PrimaryAddr)
 		} else {
 			owner = s.describeOwner(primaryPort)
+			fallbackReason = fmt.Sprintf("birincil dinleme adresi %s kullanılamıyor", s.opts.PrimaryAddr)
 			if owner != "" {
+				fallbackReason += " (port sahibi: " + owner + ")"
 				s.logf("DNS birincil adresi %s kullanılamıyor (%v). Port sahibi: %s", s.opts.PrimaryAddr, err, owner)
 			} else {
 				s.logf("DNS birincil adresi %s kullanılamıyor (%v). Port sahibi tespit edilemedi; yönetici yetkisi gerekebilir.", s.opts.PrimaryAddr, err)
 			}
 		}
 		if s.opts.FallbackAddr == "" || s.opts.FallbackAddr == s.opts.PrimaryAddr {
-			return fmt.Errorf("DNS birincil adresi bağlanamadı: %w", err)
+			if owner != "" {
+				return fmt.Errorf("DNS birincil adresi %s bağlanamadı (%v); port sahibi: %s", s.opts.PrimaryAddr, err, owner)
+			}
+			return fmt.Errorf("DNS birincil adresi %s bağlanamadı: %w", s.opts.PrimaryAddr, err)
 		}
 		fallback, fbErr := bindPair(s.opts.FallbackAddr)
 		if fbErr != nil {

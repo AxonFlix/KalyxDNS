@@ -4,10 +4,13 @@
 // prints to stderr instead.
 package winmsg
 
-import "fmt"
+import (
+	"fmt"
+	"os"
+)
 
 // Error prints an error message to stderr.
-func Error(title, message string) { fmt.Printf("%s: %s\n", title, message) }
+func Error(title, message string) { fmt.Fprintf(os.Stderr, "%s: %s\n", title, message) }
 
 // Info prints an information message to stdout.
 func Info(title, message string) { fmt.Printf("%s: %s\n", title, message) }

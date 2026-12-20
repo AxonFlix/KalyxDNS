@@ -171,11 +171,22 @@ func run(args []string) int {
 	defer cancelRoot()
 	svc.SetQuitRequester(cancelRoot)
 
+	// Failure cleanup must be long enough for the network manager to run its
+	// independent rollback (netsh/ipconfig) even if startup failed midway.
+	shutdownAfterFailure := func() error {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 40*time.Second)
+		defer stopCancel()
+		return svc.Shutdown(stopCtx)
+	}
+	withShutdownError := func(startupErr, cleanupErr error) error {
+		if cleanupErr == nil {
+			return startupErr
+		}
+		return errors.Join(startupErr, fmt.Errorf("kapanış sırasında sistem DNS geri yükleme hatası: %w", cleanupErr))
+	}
+
 	if err := svc.Init(rootCtx); err != nil {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		_ = svc.Shutdown(stopCtx)
-		stopCancel()
-		return fatal("KalyxDNS başlatılamadı", err)
+		return fatal("KalyxDNS başlatılamadı", withShutdownError(err, shutdownAfterFailure()))
 	}
 
 	apiServer, err := api.New(svc, api.Options{
@@ -183,16 +194,10 @@ func run(args []string) int {
 		Logger: logger,
 	})
 	if err != nil {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		_ = svc.Shutdown(stopCtx)
-		stopCancel()
-		return fatal("Kontrol paneli başlatılamadı", err)
+		return fatal("Kontrol paneli başlatılamadı", withShutdownError(err, shutdownAfterFailure()))
 	}
 	if err := apiServer.Start(); err != nil {
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		_ = svc.Shutdown(stopCtx)
-		stopCancel()
-		return fatal("Kontrol paneli başlatılamadı", err)
+		return fatal("Kontrol paneli başlatılamadı", withShutdownError(err, shutdownAfterFailure()))
 	}
 	uiURL := apiServer.URL()
 	svc.SetUIURL(uiURL, apiServer.Port())

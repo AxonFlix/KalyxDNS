@@ -24,6 +24,81 @@ func baseSettings() config.Settings {
 	return settings
 }
 
+func TestCacheKeyHonorsEDNSPresence(t *testing.T) {
+	var calls atomic.Int64
+	handler := dns.HandlerFunc(func(w dns.ResponseWriter, r *dns.Msg) {
+		calls.Add(1)
+		m := newReply(r)
+		if len(r.Question) == 1 {
+			m.Answer = append(m.Answer, aRR(r.Question[0].Name, "203.0.113.20", 60))
+		}
+		if r.IsEdns0() != nil {
+			m.SetEdns0(1232, false)
+		}
+		_ = w.WriteMsg(m)
+	})
+	upstreamAddr, _ := startTestUpstream(t, handler)
+	env := newTestDNSServer(t, testDNSSetup{
+		Upstreams: []config.ServerConfig{{
+			ID: "local", Name: "Local UDP", Protocol: config.ProtocolUDP, Address: upstreamAddr, Enabled: true,
+		}},
+		Settings: baseSettings(),
+		Cache: cache.Options{
+			MaxEntries: 100, MinTTL: 5 * time.Second, MaxTTL: time.Hour, ServeStale: true, StaleTTL: time.Minute,
+		},
+	})
+	send := func(edns bool) *dns.Msg {
+		t.Helper()
+		req := new(dns.Msg)
+		req.SetQuestion("edns.test.", dns.TypeA)
+		req.RecursionDesired = true
+		req.Id = 0x5151
+		if edns {
+			req.SetEdns0(1232, false)
+		}
+		client := &dns.Client{Net: "udp", Timeout: 5 * time.Second}
+		resp, _, err := client.Exchange(req, env.addr)
+		if err != nil {
+			t.Fatalf("exchange (edns=%v): %v", edns, err)
+		}
+		return resp
+	}
+	if resp := send(true); resp.IsEdns0() == nil {
+		t.Fatal("EDNS response lost its OPT record")
+	}
+	if resp := send(false); resp.IsEdns0() != nil {
+		t.Error("non-EDNS query received an OPT record")
+	}
+	if calls.Load() != 2 {
+		t.Errorf("upstream calls = %d, want 2: EDNS and non-EDNS must not share a cache entry", calls.Load())
+	}
+}
+
+func TestCacheHitEchoesCurrentQuestionCase(t *testing.T) {
+	var calls atomic.Int64
+	upstreamAddr, _ := startTestUpstream(t, recordHandler("203.0.113.21", "", 60, &calls))
+	env := newTestDNSServer(t, testDNSSetup{
+		Upstreams: []config.ServerConfig{{
+			ID: "local", Name: "Local UDP", Protocol: config.ProtocolUDP, Address: upstreamAddr, Enabled: true,
+		}},
+		Settings: baseSettings(),
+		Cache: cache.Options{
+			MaxEntries: 100, MinTTL: 5 * time.Second, MaxTTL: time.Hour, ServeStale: true, StaleTTL: time.Minute,
+		},
+	})
+	first := env.queryUDP(t, "MiXeD.Example", dns.TypeA)
+	if first.Question[0].Name != "MiXeD.Example." {
+		t.Fatalf("first question name = %q", first.Question[0].Name)
+	}
+	second := env.queryUDP(t, "mixed.example", dns.TypeA)
+	if second.Question[0].Name != "mixed.example." {
+		t.Errorf("cached question name = %q, want current request case", second.Question[0].Name)
+	}
+	if calls.Load() != 1 {
+		t.Errorf("upstream calls = %d, want 1 (case-insensitive cache hit)", calls.Load())
+	}
+}
+
 func TestQueryCacheAndTCP(t *testing.T) {
 	var upstreamCalls atomic.Int64
 	upstreamAddr, _ := startTestUpstream(t, recordHandler("203.0.113.10", "", 60, &upstreamCalls))
@@ -436,6 +511,9 @@ func TestFallbackPortWhenPrimaryIsBusy(t *testing.T) {
 	}
 	if want := "UDP: PID 4242 (dummy-udp), TCP: PID 4242 (dummy-tcp)"; rt.FallbackOwner != want {
 		t.Errorf("fallback owner = %q, want %q", rt.FallbackOwner, want)
+	}
+	if !strings.Contains(rt.FallbackReason, "PID 4242") || !strings.Contains(rt.FallbackReason, "kullanılamıyor") {
+		t.Errorf("fallback reason = %q, want primary-conflict owner explanation", rt.FallbackReason)
 	}
 	if len(rt.Endpoints) != 2 {
 		t.Errorf("endpoints = %+v, want UDP+TCP on fallback", rt.Endpoints)

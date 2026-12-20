@@ -85,11 +85,12 @@ type Service struct {
 	initialized  bool
 	shuttingDown bool
 
-	uiURL    string
-	apiPort  int
-	isAdmin  bool
-	autoErr  string
-	startErr string
+	uiURL      string
+	apiPort    int
+	isAdmin    bool
+	autoErr    string
+	networkErr string
+	startErr   string
 
 	shutdownOnce sync.Once
 	shutdownErr  error
@@ -499,17 +500,13 @@ func (s *Service) Init(parent context.Context) error {
 		s.logger.Printf("UYARI: DNS birincil portu kullanılamadığı için yedek adres etkin: %s. Sistem DNS yönlendirmesi bu modda kullanılamaz.", rt.EffectiveAddr)
 	}
 
-	s.wg.Add(2)
+	s.wg.Add(3)
 	go s.healthLoop()
 	go s.pruneLoop()
-	go func() {
-		if ctx.Err() == nil {
-			_ = s.pool.CheckAll(ctx)
-		}
-	}()
+	go s.networkLoop()
 
 	if s.cfg.Settings.AutoApplyDNS && !recoveryFailed {
-		if err := s.applyAutoDNSLocked(true); err != nil {
+		if err := s.applyAutoDNSLocked(true, true); err != nil {
 			s.logger.Printf("Otomatik DNS başlangıçta uygulanamadı: %v", err)
 		}
 	}
@@ -521,6 +518,9 @@ func (s *Service) Init(parent context.Context) error {
 
 func (s *Service) healthLoop() {
 	defer s.wg.Done()
+	if s.ctx.Err() == nil {
+		_ = s.pool.CheckAll(s.ctx)
+	}
 	for {
 		interval := time.Duration(s.currentSettings().RTTIntervalSec) * time.Second
 		if interval < 3*time.Second {
@@ -538,8 +538,59 @@ func (s *Service) healthLoop() {
 				default:
 				}
 			}
+			if s.ctx.Err() == nil {
+				_ = s.pool.CheckAll(s.ctx)
+			}
 		case <-timer.C:
-			_ = s.pool.CheckAll(s.ctx)
+			if s.ctx.Err() == nil {
+				_ = s.pool.CheckAll(s.ctx)
+			}
+		}
+	}
+}
+
+// networkLoop periodically reconciles the persisted DNS takeover with the
+// adapters that actually carry the default route. This covers Wi-Fi/Ethernet
+// switches, sleep/resume, recreated adapters and DNS resets after reconnects.
+func (s *Service) networkLoop() {
+	defer s.wg.Done()
+	ticker := time.NewTicker(10 * time.Second)
+	defer ticker.Stop()
+	lastLog := ""
+	for {
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-ticker.C:
+			s.mu.Lock()
+			if s.shuttingDown || !s.cfg.Settings.AutoApplyDNS {
+				s.mu.Unlock()
+				lastLog = ""
+				continue
+			}
+			compatible, _ := autoDNSCompatibility(s.isAdmin, s.dnsServer.Runtime(), s.dataDirFallback, countEnabledServers(s.cfg.Servers))
+			if !compatible {
+				s.mu.Unlock()
+				continue
+			}
+			changed, err := s.winNet.EnsureApplied(s.ctx, []string{"127.0.0.1"})
+			if err != nil {
+				s.networkErr = "Ağ değişikliği sonrası sistem DNS ayarları doğrulanamadı: " + err.Error()
+			} else {
+				s.networkErr = ""
+				s.autoErr = ""
+			}
+			logLine := s.networkErr
+			s.mu.Unlock()
+			if logLine != "" && logLine != lastLog {
+				s.logger.Printf("%s", logLine)
+			}
+			lastLog = logLine
+			if err == nil && changed {
+				s.logger.Printf("Ağ bağdaştırıcısı değişikliği algılandı; sistem DNS ayarları güncellendi")
+				s.pool.CloseIdleConnections()
+				s.triggerHealthCheck()
+			}
 		}
 	}
 }
@@ -566,14 +617,10 @@ func (s *Service) signalHealthReset() {
 }
 
 func (s *Service) triggerHealthCheck() {
+	// The health worker coalesces repeated trigger signals and performs the
+	// check in its own tracked goroutine, so callers never spawn untracked
+	// probe goroutines.
 	s.signalHealthReset()
-	ctx := s.ctx
-	if ctx == nil || ctx.Err() != nil {
-		return
-	}
-	go func() {
-		_ = s.pool.CheckAll(ctx)
-	}()
 }
 
 func (s *Service) syncAutostartLocked() {
@@ -609,7 +656,7 @@ func (s *Service) Shutdown(ctx context.Context) error {
 		s.mu.Lock()
 		wasInitialized := s.initialized
 		s.shuttingDown = true
-		if wasInitialized {
+		if s.winNet != nil {
 			state, statusErr := s.winNet.Status()
 			needsRestore := s.cfg.Settings.AutoApplyDNS || (statusErr == nil && state.Active)
 			if needsRestore {

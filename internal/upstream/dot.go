@@ -39,16 +39,21 @@ func newDoTClient(cfg config.ServerConfig, opts ClientOptions) (*dotClient, erro
 }
 
 func (c *dotClient) Exchange(ctx context.Context, req *dns.Msg) (*dns.Msg, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	out, wire, err := prepareQuestion(req)
 	if err != nil {
 		return nil, err
 	}
 	var lastErr error
-	for _, target := range c.targets {
+	for i, target := range c.targets {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		msg, exchangeErr := c.exchangeTarget(ctx, target, out, wire)
+		attemptCtx, cancel := attemptContext(ctx, len(c.targets)-i)
+		msg, exchangeErr := c.exchangeTarget(attemptCtx, target, out, wire)
+		cancel()
 		if exchangeErr == nil {
 			return msg, nil
 		}
