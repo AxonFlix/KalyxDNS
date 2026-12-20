@@ -347,7 +347,7 @@ NSIS setup paketini üretir, SHA-256 özetini hesaplar, iki dilli release notlar
 GitHub Release'e tüm dosyaları yükler. Release notlarının üst özet bloğu; logo, başlık,
 site/GitHub bağlantıları, Go 1.26+, Windows 10/11 ve MIT rozetleri, kurulum bağlantısı,
 güncel dosya adı/boyut/SHA-256 bilgisi ve kısa tanıtım paragraflarıyla sabit kalır.
-Altında yalnızca `## Neler Yeni (TR)` ve `## What's New (EN)` başlıkları yer alır.
+Altında yalnızca `### Neler Yeni (TR)` ve `### What's New (EN)` başlıkları yer alır.
 Workflow kök `README.md` dosyasını release notu olarak kullanmaz.
 
 İlk sürüm için `v1.0.0` tag'i uygulamanın mevcut Go sürümüyle uyumludur. Farklı bir

@@ -3,22 +3,74 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>KalyxDNS — Windows için yerel DNS proxy</title>
-  <meta name="description" content="KalyxDNS, Windows 10/11 için yerel DNS proxy: DoH, DoT ve UDP upstream'ler, TTL önbelleği, kural motoru, canlı kayıtlar ve sistem DNS yönetimi.">
+  <title>KalyxDNS — Windows için yerel DNS proxy ve kural motoru</title>
+  <meta name="description" content="KalyxDNS, Windows 10/11 için DoH, DoT ve UDP destekli yerel DNS proxy uygulamasıdır. Kural motoru, DNS önbelleği ve güvenli sistem DNS yönetimi sunar.">
+  <meta name="application-name" content="KalyxDNS">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b0e13">
   <meta name="robots" content="index,follow">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="KalyxDNS">
+  <meta property="og:locale" content="tr_TR">
   <meta property="og:url" content="https://kalyxdns.com/">
-  <meta property="og:title" content="KalyxDNS — Windows için yerel DNS proxy">
-  <meta property="og:description" content="DoH, DoT ve UDP upstream'ler, kural motoru, önbellek ve güvenli sistem DNS yönetimi.">
+  <meta property="og:title" content="KalyxDNS — Windows için yerel DNS proxy ve kural motoru">
+  <meta property="og:description" content="KalyxDNS, Windows 10/11 için DoH, DoT ve UDP destekli yerel DNS proxy uygulamasıdır. Kural motoru, DNS önbelleği ve güvenli sistem DNS yönetimi sunar.">
+  <meta property="og:image" content="https://kalyxdns.com/assets/logo.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:alt" content="KalyxDNS logosu">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="KalyxDNS — Windows için yerel DNS proxy ve kural motoru">
+  <meta name="twitter:description" content="KalyxDNS, Windows 10/11 için DoH, DoT ve UDP destekli yerel DNS proxy uygulamasıdır. Kural motoru, DNS önbelleği ve güvenli sistem DNS yönetimi sunar.">
+  <meta name="twitter:image" content="https://kalyxdns.com/assets/logo.png">
+  <meta name="twitter:image:alt" content="KalyxDNS logosu">
   <link rel="canonical" href="https://kalyxdns.com/">
+  <link rel="alternate" hreflang="tr" href="https://kalyxdns.com/">
+  <link rel="alternate" hreflang="x-default" href="https://kalyxdns.com/">
   <link rel="sitemap" type="application/xml" href="/sitemap.xml">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" href="/assets/logo.png">
   <link rel="stylesheet" href="/styles.css">
   <script src="/app.js" defer></script>
+  <script type="application/ld+json" id="kalyxdns-structured-data">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://kalyxdns.com/#organization",
+        "name": "KalyxDNS",
+        "url": "https://kalyxdns.com/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://kalyxdns.com/assets/logo.png",
+          "width": 512,
+          "height": 512
+        },
+        "sameAs": [
+          "https://github.com/AxonFlix/KalyxDNS"
+        ]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://kalyxdns.com/#software",
+        "name": "KalyxDNS",
+        "url": "https://kalyxdns.com/",
+        "downloadUrl": "https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/KalyxDNS-Setup-1.0.0.exe",
+        "softwareVersion": "1.0.0",
+        "operatingSystem": "Windows 10/11",
+        "applicationCategory": "UtilitiesApplication",
+        "description": "Windows 10/11 için yerel DNS proxy, kural motoru ve kontrol paneli.",
+        "license": "https://github.com/AxonFlix/KalyxDNS/blob/main/LICENSE",
+        "publisher": {
+          "@id": "https://kalyxdns.com/#organization"
+        }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">İçeriğe geç</a>
@@ -122,13 +174,13 @@
             <dl class="filefacts">
               <div><dt>Sürüm</dt><dd><span data-release-version>1.0.0</span></dd></div>
               <div><dt>Platform</dt><dd>Windows 10/11 x64</dd></div>
-              <div><dt>Boyut</dt><dd><span data-release-size>3,2 MB</span></dd></div>
+              <div><dt>Boyut</dt><dd><span data-release-size>3,4 MB</span></dd></div>
             </dl>
             <a class="btn btn-primary btn-wide" data-release-download-url href="https://github.com/AxonFlix/KalyxDNS/releases/download/v1.0.0/KalyxDNS-Setup-1.0.0.exe">Setup'ı indir <span aria-hidden="true">↓</span></a>
             <div class="verify-summary">
               <p class="verify-label">SHA-256 doğrulama özeti</p>
               <div class="hash-row">
-                <code class="hash" id="setup-sha256" data-release-sha256>663bc5350cbff607dd17c1d8fc669bcfbc97eae9a1c62fda54999caa43839c4c</code>
+                <code class="hash" id="setup-sha256" data-release-sha256>6b17758907e708436d213a9c53ace64b2ddcf2cb4f9692e838bba60525104151</code>
                 <button class="copy" type="button" data-copy-hash hidden>Kopyala</button>
               </div>
               <p class="small smartscreen-note"><strong>SmartScreen notu:</strong> Kurulum paketi imzasızdır; Windows “Bilinmeyen yayıncı” uyarısı gösterebilir. Dosyayı çalıştırmadan önce SHA-256 değerini yukarıdaki özetle karşılaştırın.</p>

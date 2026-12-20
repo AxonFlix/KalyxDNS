@@ -67,23 +67,23 @@ $summary = [System.IO.File]::ReadAllText($templateFull, [System.Text.Encoding]::
 if (-not $notes) {
     throw "Release notes file is empty: $NotesPath"
 }
-if ($notes -match '(?m)^#[ \t]+\S') {
-    throw "Release notes must not contain a level-1 heading: $NotesPath"
+if ($notes -match '(?m)^#{1,2}[ \t]+\S') {
+    throw "Release notes must not contain level-1 or level-2 headings: $NotesPath"
 }
 
 $headings = @(
-    [regex]::Matches($notes, '(?m)^##[ \t]+(.+?)[ \t]*$') |
+    [regex]::Matches($notes, '(?m)^###[ \t]+(.+?)[ \t]*$') |
         ForEach-Object { $_.Groups[1].Value.Trim() }
 )
 $expectedHeadings = @('Neler Yeni (TR)', "What's New (EN)")
 if ($headings.Count -ne $expectedHeadings.Count -or
     $headings[0] -ne $expectedHeadings[0] -or
     $headings[1] -ne $expectedHeadings[1]) {
-    throw ("Release notes must contain exactly these level-2 headings in order: " +
-        "'## Neler Yeni (TR)', '## What's New (EN)'. Found: " + ($headings -join ' | '))
+    throw ("Release notes must contain exactly these level-3 headings in order: " +
+        "'### Neler Yeni (TR)', '### What's New (EN)'. Found: " + ($headings -join ' | '))
 }
-if ($summary -match '(?m)^##[ \t]+\S') {
-    throw 'The summary template must not contain level-2 headings; those come from the version notes file.'
+if ($summary -match '(?m)^#{2,3}[ \t]+\S') {
+    throw 'The summary template must not contain level-2 or level-3 headings; those come from the version notes file.'
 }
 
 $setupName = "KalyxDNS-Setup-$Version.exe"
@@ -110,6 +110,7 @@ foreach ($key in $tokens.Keys) {
     $summary = $summary.Replace($key, $tokens[$key])
 }
 
+# Leave a blank Markdown block boundary between the HTML summary and the notes.
 $combined = $summary.TrimEnd() + "`n`n" + $notes + "`n"
 $leftover = [regex]::Match($combined, '@@[A-Z0-9_]+@@')
 if ($leftover.Success) {
